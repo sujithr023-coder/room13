@@ -228,6 +228,8 @@
   const state = {
     lastTime: 0,
     elapsed: 0,
+    screen: "menu", // "menu" | "instructions" | "playing" | "exited"
+    isPaused: false,
     level: 1,
     timeRemaining: LEVEL1_TIME_LIMIT,
     score: 0,
@@ -325,6 +327,8 @@
   }
 
   function startLevel(levelNum) {
+    state.screen = "playing";
+    state.isPaused = false;
     state.level = levelNum;
     shuffleRoomOrder();
     state.timeRemaining = levelNum === 2 ? LEVEL2_TIME_LIMIT : LEVEL1_TIME_LIMIT;
@@ -546,9 +550,25 @@
       initAudio();
       const key = e.key.toLowerCase();
 
+      if (state.screen === "menu") {
+        if (key === "enter" && !e.repeat) startLevel(1);
+        return;
+      }
+
+      if (state.screen === "instructions") {
+        if ((key === "escape" || key === "enter") && !e.repeat) {
+          state.screen = "menu";
+        }
+        return;
+      }
+
+      if (state.screen === "exited") return;
+
       if (state.gameResult) {
         if (key === "r" && !e.repeat) {
-          resetGame();
+          startLevel(state.level);
+        } else if (key === "m" && !e.repeat) {
+          state.screen = "menu";
         } else if (key === "enter" && state.gameResult === "win" && state.level === 1 && !e.repeat) {
           startLevel(2);
         }
@@ -560,6 +580,22 @@
           closeAnswerSelection();
         } else if (key === "1" || key === "2" || key === "3" || key === "4") {
           submitAnswer(Number(key) - 1);
+        }
+        return;
+      }
+
+      if ((key === "escape" || key === "p") && !e.repeat) {
+        state.isPaused = !state.isPaused;
+        state.keys.clear();
+        return;
+      }
+
+      if (state.isPaused) {
+        if (key === "r" && !e.repeat) {
+          startLevel(state.level);
+        } else if (key === "m" && !e.repeat) {
+          state.isPaused = false;
+          state.screen = "menu";
         }
         return;
       }
@@ -681,7 +717,7 @@
   }
 
   function updatePlayer(dt) {
-    if (state.gameResult || state.isSelectingAnswer) return;
+    if (state.screen !== "playing" || state.isPaused || state.gameResult || state.isSelectingAnswer) return;
     const p = state.player;
     let dx = 0;
     let dy = 0;
@@ -752,7 +788,7 @@
       }
     }
 
-    if (!state.gameResult) {
+    if (state.screen === "playing" && !state.isPaused && !state.gameResult) {
       state.timeRemaining = Math.max(0, state.timeRemaining - dt);
       if (state.timeRemaining <= 0) {
         state.isSelectingAnswer = false;
@@ -1711,9 +1747,167 @@
     }
   }
 
+  function renderMenuAndOverlays() {
+    if (state.screen === "menu") {
+      state.uiButtons = [];
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 4, 7, 0.84)";
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = `rgba(195, 180, 165, ${0.85 * state.flickerIntensity})`;
+      ctx.font = 'bold 52px "Courier New", Courier, monospace';
+      ctx.fillText("ROOM 13", GAME_WIDTH / 2, 140);
+
+      ctx.fillStyle = "#8c2d32";
+      ctx.font = '14px "Courier New", Courier, monospace';
+      ctx.fillText("FIND THE REAL ROOM BEFORE TIME RUNS OUT", GAME_WIDTH / 2, 174);
+
+      const buttons = [
+        { label: "PLAY — LEVEL 1", action: () => startLevel(1) },
+        { label: "PLAY — LEVEL 2", action: () => startLevel(2) },
+        { label: "INSTRUCTIONS", action: () => { state.screen = "instructions"; } },
+        { label: "EXIT", action: () => { state.screen = "exited"; } },
+      ];
+
+      const btnW = 240;
+      const btnH = 40;
+      const btnX = (GAME_WIDTH - btnW) / 2;
+      let btnY = 225;
+
+      for (const b of buttons) {
+        ctx.fillStyle = "rgba(18, 15, 22, 0.94)";
+        ctx.fillRect(btnX, btnY, btnW, btnH);
+        ctx.strokeStyle = "#5c4a28";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(btnX, btnY, btnW, btnH);
+
+        ctx.fillStyle = "#e6dcd0";
+        ctx.font = 'bold 14px "Courier New", Courier, monospace';
+        ctx.fillText(b.label, GAME_WIDTH / 2, btnY + 25);
+
+        state.uiButtons.push({ x: btnX, y: btnY, w: btnW, h: btnH, onClick: b.action });
+        btnY += 54;
+      }
+
+      ctx.restore();
+      return true;
+    }
+
+    if (state.screen === "instructions") {
+      state.uiButtons = [];
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 4, 7, 0.9)";
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#c9a66b";
+      ctx.font = 'bold 28px "Courier New", Courier, monospace';
+      ctx.fillText("INSTRUCTIONS", GAME_WIDTH / 2, 110);
+
+      const lines = [
+        "Move around the room using WASD or Arrow Keys.",
+        "Walk near objects and press [E] to inspect them for clues.",
+        "Switch between Room A–D using [1-4], [N], or [Q] to compare.",
+        "Press [F] to flag suspected anomaly rooms.",
+        "Press [C] to submit which room is the ORIGINAL Room 13.",
+        "Press [Esc] or [P] anytime to pause.",
+      ];
+
+      ctx.fillStyle = "#d2cac0";
+      ctx.font = '15px "Courier New", Courier, monospace';
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, GAME_WIDTH / 2, 175 + idx * 34);
+      });
+
+      const btnW = 180;
+      const btnH = 38;
+      const btnX = (GAME_WIDTH - btnW) / 2;
+      const btnY = 410;
+      ctx.fillStyle = "rgba(25, 20, 24, 0.95)";
+      ctx.fillRect(btnX, btnY, btnW, btnH);
+      ctx.strokeStyle = "#8a6d3b";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(btnX, btnY, btnW, btnH);
+      ctx.fillStyle = "#f0e6d2";
+      ctx.font = 'bold 14px "Courier New", Courier, monospace';
+      ctx.fillText("[Esc] Back to Menu", GAME_WIDTH / 2, btnY + 24);
+
+      state.uiButtons.push({
+        x: btnX,
+        y: btnY,
+        w: btnW,
+        h: btnH,
+        onClick: () => { state.screen = "menu"; },
+      });
+
+      ctx.restore();
+      return true;
+    }
+
+    if (state.screen === "exited") {
+      state.uiButtons = [];
+      ctx.save();
+      ctx.fillStyle = "#050507";
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#8c2d32";
+      ctx.font = 'bold 26px "Courier New", Courier, monospace';
+      ctx.fillText("YOU HAVE LEFT ROOM 13", GAME_WIDTH / 2, GAME_HEIGHT / 2 - 10);
+      ctx.fillStyle = "#9e968e";
+      ctx.font = '14px "Courier New", Courier, monospace';
+      ctx.fillText("Refresh the page to enter again.", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 24);
+      ctx.restore();
+      return true;
+    }
+
+    if (state.isPaused && !state.gameResult) {
+      state.uiButtons = [];
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 4, 6, 0.84)";
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#c9a66b";
+      ctx.font = 'bold 34px "Courier New", Courier, monospace';
+      ctx.fillText("PAUSED", GAME_WIDTH / 2, 165);
+
+      const pauseBtns = [
+        { label: "RESUME [Esc / P]", action: () => { state.isPaused = false; } },
+        { label: "RESTART LEVEL [R]", action: () => startLevel(state.level) },
+        { label: "MAIN MENU [M]", action: () => { state.isPaused = false; state.screen = "menu"; } },
+      ];
+
+      const btnW = 240;
+      const btnH = 40;
+      const btnX = (GAME_WIDTH - btnW) / 2;
+      let btnY = 215;
+
+      for (const b of pauseBtns) {
+        ctx.fillStyle = "rgba(22, 18, 24, 0.95)";
+        ctx.fillRect(btnX, btnY, btnW, btnH);
+        ctx.strokeStyle = "#5c4a28";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(btnX, btnY, btnW, btnH);
+
+        ctx.fillStyle = "#f0e6d2";
+        ctx.font = 'bold 14px "Courier New", Courier, monospace';
+        ctx.fillText(b.label, GAME_WIDTH / 2, btnY + 25);
+
+        state.uiButtons.push({ x: btnX, y: btnY, w: btnW, h: btnH, onClick: b.action });
+        btnY += 54;
+      }
+
+      ctx.restore();
+      return true;
+    }
+
+    return false;
+  }
+
   function render() {
     ctx.save();
-    if (state.horrorEvent?.type === "shake") {
+    if (state.screen === "playing" && !state.isPaused && state.horrorEvent?.type === "shake") {
       const sx = (Math.random() - 0.5) * 7;
       const sy = (Math.random() - 0.5) * 7;
       ctx.translate(sx, sy);
@@ -1723,15 +1917,21 @@
     renderDoor();
     renderWindow();
     renderFurniture();
-    renderPlayer();
+    if (state.screen === "playing") {
+      renderPlayer();
+    }
     renderLighting();
     renderDust();
-    renderHorrorEffects();
+    if (state.screen === "playing" && !state.isPaused) {
+      renderHorrorEffects();
+    }
     renderVignette();
     ctx.restore();
 
-    renderInteractionUI();
-    renderHUD();
+    if (!renderMenuAndOverlays()) {
+      renderInteractionUI();
+      renderHUD();
+    }
   }
 
   function gameLoop(timestamp) {
