@@ -8,6 +8,14 @@
   const GAME_WIDTH = 960;
   const GAME_HEIGHT = 540;
 
+  // Room perspective bounds
+  const ROOM = {
+    backLeft: 110,
+    backRight: 850,
+    ceilingY: 78,
+    floorY: 370,
+  };
+
   // Game state
   const state = {
     lastTime: 0,
@@ -21,24 +29,24 @@
     canvas.height = GAME_HEIGHT;
   }
 
-  function initDustMotes(count = 35) {
+  function initDustMotes(count = 40) {
     state.dustMotes = Array.from({ length: count }, () => ({
       x: Math.random() * GAME_WIDTH,
       y: Math.random() * GAME_HEIGHT,
-      radius: Math.random() * 1.6 + 0.4,
-      speedY: -(Math.random() * 8 + 3),
-      driftX: (Math.random() - 0.5) * 6,
-      alpha: Math.random() * 0.25 + 0.05,
+      radius: Math.random() * 1.5 + 0.4,
+      speedY: -(Math.random() * 7 + 2),
+      driftX: (Math.random() - 0.5) * 5,
+      alpha: Math.random() * 0.28 + 0.05,
     }));
   }
 
   function update(dt) {
     state.elapsed += dt;
 
-    // Subtle organic light flicker
-    const baseFlicker = 0.92 + Math.sin(state.elapsed * 4.5) * 0.04;
-    const randomDip = Math.random() < 0.02 ? Math.random() * 0.18 : 0;
-    state.flickerIntensity = Math.max(0.65, baseFlicker - randomDip);
+    // Subtle organic lamp & ambient flicker
+    const baseFlicker = 0.9 + Math.sin(state.elapsed * 4.2) * 0.05;
+    const randomDip = Math.random() < 0.025 ? Math.random() * 0.22 : 0;
+    state.flickerIntensity = Math.max(0.6, baseFlicker - randomDip);
 
     // Update floating dust motes
     for (const mote of state.dustMotes) {
@@ -54,35 +62,298 @@
     }
   }
 
-  function renderBackground() {
-    // Deep horror room base
-    ctx.fillStyle = "#08080b";
-    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  function renderRoomShell() {
+    const { backLeft, backRight, ceilingY, floorY } = ROOM;
 
-    // Subtle dim overhead/center radial light
-    const centerX = GAME_WIDTH / 2;
-    const centerY = GAME_HEIGHT / 2;
-    const lightRadius = 380 * state.flickerIntensity;
+    // Ceiling
+    ctx.fillStyle = "#0b0a0f";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(GAME_WIDTH, 0);
+    ctx.lineTo(backRight, ceilingY);
+    ctx.lineTo(backLeft, ceilingY);
+    ctx.closePath();
+    ctx.fill();
 
-    const glow = ctx.createRadialGradient(
-      centerX,
-      centerY,
-      20,
-      centerX,
-      centerY,
-      lightRadius
+    // Ceiling water-stain & beam lines
+    ctx.strokeStyle = "#16141d";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(backLeft, ceilingY);
+    ctx.lineTo(backRight, ceilingY);
+    ctx.stroke();
+
+    // Back wall
+    const wallGrad = ctx.createLinearGradient(0, ceilingY, 0, floorY);
+    wallGrad.addColorStop(0, "#17151e");
+    wallGrad.addColorStop(0.6, "#1f1c26");
+    wallGrad.addColorStop(1, "#121017");
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(backLeft, ceilingY, backRight - backLeft, floorY - ceilingY);
+
+    // Faded vertical wallpaper stripes on back wall
+    ctx.strokeStyle = "rgba(10, 9, 14, 0.45)";
+    ctx.lineWidth = 2;
+    for (let x = backLeft + 18; x < backRight; x += 26) {
+      ctx.beginPath();
+      ctx.moveTo(x, ceilingY);
+      ctx.lineTo(x, floorY);
+      ctx.stroke();
+    }
+
+    // Left side wall
+    ctx.fillStyle = "#131118";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(backLeft, ceilingY);
+    ctx.lineTo(backLeft, floorY);
+    ctx.lineTo(0, GAME_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right side wall
+    ctx.fillStyle = "#110f16";
+    ctx.beginPath();
+    ctx.moveTo(GAME_WIDTH, 0);
+    ctx.lineTo(backRight, ceilingY);
+    ctx.lineTo(backRight, floorY);
+    ctx.lineTo(GAME_WIDTH, GAME_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Baseboard along back wall
+    ctx.fillStyle = "#0d0b10";
+    ctx.fillRect(backLeft, floorY - 12, backRight - backLeft, 12);
+
+    // Floor
+    const floorGrad = ctx.createLinearGradient(0, floorY, 0, GAME_HEIGHT);
+    floorGrad.addColorStop(0, "#161210");
+    floorGrad.addColorStop(1, "#090707");
+    ctx.fillStyle = floorGrad;
+    ctx.beginPath();
+    ctx.moveTo(backLeft, floorY);
+    ctx.lineTo(backRight, floorY);
+    ctx.lineTo(GAME_WIDTH, GAME_HEIGHT);
+    ctx.lineTo(0, GAME_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Perspective floorboards
+    ctx.strokeStyle = "rgba(5, 4, 4, 0.7)";
+    ctx.lineWidth = 1.5;
+    const plankCount = 12;
+    for (let i = 1; i < plankCount; i++) {
+      const t = i / plankCount;
+      const topX = backLeft + (backRight - backLeft) * t;
+      const bottomX = GAME_WIDTH * t;
+      ctx.beginPath();
+      ctx.moveTo(topX, floorY);
+      ctx.lineTo(bottomX, GAME_HEIGHT);
+      ctx.stroke();
+    }
+  }
+
+  function renderDoor() {
+    // Heavy hotel door on the back-left wall
+    const doorX = 148;
+    const doorY = 145;
+    const doorW = 86;
+    const doorH = 225;
+
+    // Door frame
+    ctx.fillStyle = "#0c0a0d";
+    ctx.fillRect(doorX - 6, doorY - 6, doorW + 12, doorH + 6);
+
+    // Door body
+    ctx.fillStyle = "#231a18";
+    ctx.fillRect(doorX, doorY, doorW, doorH);
+
+    // Recessed door panels
+    ctx.strokeStyle = "#140e0d";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(doorX + 12, doorY + 18, doorW - 24, 78);
+    ctx.strokeRect(doorX + 12, doorY + 114, doorW - 24, 90);
+
+    // Brass "13" plate
+    ctx.fillStyle = "#5c4a28";
+    ctx.fillRect(doorX + 30, doorY + 46, 26, 14);
+    ctx.fillStyle = "#1a130b";
+    ctx.font = 'bold 10px "Courier New", Courier, monospace';
+    ctx.textAlign = "center";
+    ctx.fillText("13", doorX + 43, doorY + 56);
+
+    // Rusted doorknob
+    ctx.fillStyle = "#6b5530";
+    ctx.beginPath();
+    ctx.arc(doorX + doorW - 14, doorY + 116, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function renderWindow() {
+    // Tall, eerie window on the back-right wall
+    const winX = 635;
+    const winY = 115;
+    const winW = 135;
+    const winH = 165;
+
+    // Exterior night/foggy moonlight
+    const skyGrad = ctx.createLinearGradient(0, winY, 0, winY + winH);
+    skyGrad.addColorStop(0, "#15222b");
+    skyGrad.addColorStop(1, "#243947");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(winX, winY, winW, winH);
+
+    // Faint moonlit mist
+    ctx.fillStyle = "rgba(130, 175, 195, 0.14)";
+    ctx.beginPath();
+    ctx.arc(winX + 95, winY + 42, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Window panes & frame
+    ctx.strokeStyle = "#0e0c12";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(winX, winY, winW, winH);
+
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(winX + winW / 2, winY);
+    ctx.lineTo(winX + winW / 2, winY + winH);
+    ctx.moveTo(winX, winY + winH / 2);
+    ctx.lineTo(winX + winW, winY + winH / 2);
+    ctx.stroke();
+
+    // Wooden plank nailed across lower window
+    ctx.save();
+    ctx.translate(winX + winW / 2, winY + winH - 36);
+    ctx.rotate(-0.07);
+    ctx.fillStyle = "#261d17";
+    ctx.fillRect(-winW / 2 - 8, -7, winW + 16, 14);
+    ctx.strokeStyle = "#120d0a";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-winW / 2 - 8, -7, winW + 16, 14);
+    ctx.restore();
+  }
+
+  function renderFurniture() {
+    // 1. Old Iron-Frame Bed (center-left)
+    const bedX = 285;
+    const bedY = 290;
+    const bedW = 195;
+    const bedH = 85;
+
+    // Headboard
+    ctx.fillStyle = "#1c1a20";
+    ctx.fillRect(bedX, bedY - 26, 8, 98);
+    ctx.fillRect(bedX + bedW - 8, bedY - 10, 8, 82);
+    ctx.fillStyle = "#27242c";
+    ctx.fillRect(bedX + 4, bedY - 20, bedW - 8, 6);
+
+    // Mattress & stained sheets
+    ctx.fillStyle = "#2b282b";
+    ctx.fillRect(bedX + 6, bedY + 12, bedW - 12, 34);
+    ctx.fillStyle = "#3a2c2e"; // dark crimson/rusty blanket
+    ctx.fillRect(bedX + 58, bedY + 14, bedW - 66, 32);
+
+    // Crooked pillow
+    ctx.fillStyle = "#48423f";
+    ctx.fillRect(bedX + 14, bedY + 4, 34, 12);
+
+    // Bed legs shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.fillRect(bedX + 4, bedY + bedH - 12, bedW - 8, 12);
+
+    // 2. Nightstand & Vintage Lamp (between bed and window)
+    const standX = 505;
+    const standY = 315;
+    ctx.fillStyle = "#211815";
+    ctx.fillRect(standX, standY, 54, 55);
+    ctx.strokeStyle = "#120c0a";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(standX, standY, 54, 55);
+    // Drawer
+    ctx.strokeRect(standX + 6, standY + 8, 42, 16);
+
+    // Lamp base & shade
+    const lampX = standX + 27;
+    const lampY = standY;
+    ctx.fillStyle = "#3a2f22";
+    ctx.fillRect(lampX - 4, lampY - 18, 8, 18);
+    ctx.fillStyle = `rgba(195, 145, 75, ${0.85 * state.flickerIntensity})`;
+    ctx.beginPath();
+    ctx.moveTo(lampX - 14, lampY - 18);
+    ctx.lineTo(lampX + 14, lampY - 18);
+    ctx.lineTo(lampX + 9, lampY - 34);
+    ctx.lineTo(lampX - 9, lampY - 34);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. Crooked Wall Mirror (above nightstand)
+    ctx.save();
+    ctx.translate(532, 200);
+    ctx.rotate(0.05);
+    ctx.fillStyle = "#1b1d24";
+    ctx.fillRect(-26, -38, 52, 76);
+    ctx.strokeStyle = "#2d231c";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(-26, -38, 52, 76);
+    // Crack in mirror
+    ctx.strokeStyle = "rgba(150, 160, 175, 0.25)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-18, -22);
+    ctx.lineTo(4, 2);
+    ctx.lineTo(16, 26);
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. Worn Armchair (right side)
+    const chairX = 720;
+    const chairY = 320;
+    ctx.fillStyle = "#2a1d1f";
+    ctx.fillRect(chairX, chairY, 68, 54);
+    ctx.fillStyle = "#1e1416";
+    ctx.fillRect(chairX - 6, chairY + 18, 14, 36);
+    ctx.fillRect(chairX + 60, chairY + 18, 14, 36);
+  }
+
+  function renderLighting() {
+    // Warm flickering lamp glow
+    const lampX = 532;
+    const lampY = 288;
+    const lampGlow = ctx.createRadialGradient(
+      lampX,
+      lampY,
+      10,
+      lampX,
+      lampY,
+      230 * state.flickerIntensity
     );
-    glow.addColorStop(0, "rgba(42, 34, 38, 0.35)");
-    glow.addColorStop(0.5, "rgba(18, 15, 20, 0.2)");
-    glow.addColorStop(1, "rgba(5, 5, 7, 0)");
+    lampGlow.addColorStop(0, `rgba(210, 140, 65, ${0.28 * state.flickerIntensity})`);
+    lampGlow.addColorStop(0.5, `rgba(120, 65, 30, ${0.1 * state.flickerIntensity})`);
+    lampGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
 
-    ctx.fillStyle = glow;
+    ctx.fillStyle = lampGlow;
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+    // Pale moonlight shaft from window onto floor
+    ctx.save();
+    const moonBeam = ctx.createLinearGradient(690, 120, 560, 520);
+    moonBeam.addColorStop(0, "rgba(110, 155, 180, 0.14)");
+    moonBeam.addColorStop(1, "rgba(40, 60, 80, 0)");
+    ctx.fillStyle = moonBeam;
+    ctx.beginPath();
+    ctx.moveTo(635, 280);
+    ctx.lineTo(770, 280);
+    ctx.lineTo(720, GAME_HEIGHT);
+    ctx.lineTo(480, GAME_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
 
   function renderDust() {
     for (const mote of state.dustMotes) {
-      ctx.fillStyle = `rgba(200, 190, 180, ${mote.alpha * state.flickerIntensity})`;
+      ctx.fillStyle = `rgba(200, 195, 185, ${mote.alpha * state.flickerIntensity})`;
       ctx.beginPath();
       ctx.arc(mote.x, mote.y, mote.radius, 0, Math.PI * 2);
       ctx.fill();
@@ -93,36 +364,26 @@
     const vignette = ctx.createRadialGradient(
       GAME_WIDTH / 2,
       GAME_HEIGHT / 2,
-      GAME_HEIGHT * 0.28,
+      GAME_HEIGHT * 0.25,
       GAME_WIDTH / 2,
       GAME_HEIGHT / 2,
       GAME_WIDTH * 0.65
     );
     vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-    vignette.addColorStop(1, "rgba(0, 0, 0, 0.88)");
+    vignette.addColorStop(1, "rgba(0, 0, 0, 0.85)");
 
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   }
 
-  function renderAtmosphereText() {
-    ctx.save();
-    ctx.textAlign = "center";
-    ctx.fillStyle = `rgba(185, 175, 165, ${0.75 * state.flickerIntensity})`;
-    ctx.font = 'bold 36px "Courier New", Courier, monospace';
-    ctx.fillText("ROOM 13", GAME_WIDTH / 2, GAME_HEIGHT / 2 - 8);
-
-    ctx.fillStyle = "rgba(140, 45, 50, 0.65)";
-    ctx.font = '14px "Courier New", Courier, monospace';
-    ctx.fillText("PHASE 1 — INITIALIZED", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 24);
-    ctx.restore();
-  }
-
   function render() {
-    renderBackground();
+    renderRoomShell();
+    renderDoor();
+    renderWindow();
+    renderFurniture();
+    renderLighting();
     renderDust();
     renderVignette();
-    renderAtmosphereText();
   }
 
   function gameLoop(timestamp) {
@@ -130,7 +391,6 @@
       state.lastTime = timestamp;
     }
 
-    // Cap delta time to prevent large jumps when tab is inactive
     const dt = Math.min((timestamp - state.lastTime) / 1000, 0.1);
     state.lastTime = timestamp;
 
