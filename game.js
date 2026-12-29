@@ -96,6 +96,9 @@
     },
   ];
 
+  // Room slot labels (neutral so the player must inspect to find the original)
+  const SLOT_LABELS = ["Room A", "Room B", "Room C", "Room D"];
+
   // Game state
   const state = {
     lastTime: 0,
@@ -103,10 +106,13 @@
     flickerIntensity: 1,
     dustMotes: [],
     keys: new Set(),
-    variantIndex: 0,
+    roomOrder: [0, 1, 2, 3],
+    variantIndex: 0, // Index into roomOrder (0..3)
     transitionAlpha: 0,
     nearbyObject: null,
     activeMessage: null,
+    gameResult: null, // null | "win" | "lose"
+    uiButtons: [],
     player: {
       x: 480,
       y: 445,
@@ -117,8 +123,48 @@
     },
   };
 
+  function shuffleRoomOrder() {
+    const order = [0, 1, 2, 3];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    state.roomOrder = order;
+    state.variantIndex = 0;
+  }
+
   function getVariant() {
-    return ROOM_VARIANTS[state.variantIndex];
+    return ROOM_VARIANTS[state.roomOrder[state.variantIndex]];
+  }
+
+  function selectRoom(index) {
+    if (state.gameResult || index < 0 || index >= ROOM_VARIANTS.length) return;
+    if (state.variantIndex !== index) {
+      state.variantIndex = index;
+      state.transitionAlpha = 1;
+      state.activeMessage = null;
+    }
+  }
+
+  function confirmRealRoom() {
+    if (state.gameResult) return;
+    const v = getVariant();
+    if (v.id === 0) {
+      state.gameResult = "win";
+    } else {
+      state.gameResult = "lose";
+    }
+  }
+
+  function resetGame() {
+    shuffleRoomOrder();
+    state.gameResult = null;
+    state.activeMessage = null;
+    state.nearbyObject = null;
+    state.transitionAlpha = 1;
+    state.player.x = 480;
+    state.player.y = 445;
+    state.player.facing = "down";
   }
 
   function getSolidColliders() {
@@ -220,6 +266,14 @@
   function initInput() {
     window.addEventListener("keydown", (e) => {
       const key = e.key.toLowerCase();
+
+      if (state.gameResult) {
+        if (key === "r" && !e.repeat) {
+          resetGame();
+        }
+        return;
+      }
+
       if (
         ["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(
           key
@@ -229,10 +283,16 @@
         state.keys.add(key);
       }
 
+      if (key === "1" || key === "2" || key === "3" || key === "4") {
+        selectRoom(Number(key) - 1);
+      }
+
       if (key === "n" && !e.repeat) {
-        state.variantIndex = (state.variantIndex + 1) % ROOM_VARIANTS.length;
-        state.transitionAlpha = 1;
-        state.activeMessage = null;
+        selectRoom((state.variantIndex + 1) % ROOM_VARIANTS.length);
+      }
+
+      if (key === "c" && !e.repeat) {
+        confirmRealRoom();
       }
 
       if ((key === "e" || key === "enter" || key === " ") && !e.repeat) {
@@ -244,6 +304,21 @@
             title: state.nearbyObject.name,
             text: state.nearbyObject.message,
           };
+        }
+      }
+    });
+
+    canvas.addEventListener("click", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = GAME_WIDTH / rect.width;
+      const scaleY = GAME_HEIGHT / rect.height;
+      const mx = (e.clientX - rect.left) * scaleX;
+      const my = (e.clientY - rect.top) * scaleY;
+
+      for (const btn of state.uiButtons) {
+        if (mx >= btn.x && mx <= btn.x + btn.w && my >= btn.y && my <= btn.y + btn.h) {
+          btn.onClick();
+          break;
         }
       }
     });
@@ -294,6 +369,7 @@
   }
 
   function updatePlayer(dt) {
+    if (state.gameResult) return;
     const p = state.player;
     let dx = 0;
     let dy = 0;
@@ -896,21 +972,123 @@
   }
 
   function renderHUD() {
-    const v = getVariant();
+    state.uiButtons = [];
     ctx.save();
     ctx.font = '12px "Courier New", Courier, monospace';
-    ctx.fillStyle = "rgba(185, 175, 165, 0.55)";
-    ctx.textAlign = "left";
-    ctx.fillText(
-      `${v.label} (${state.variantIndex + 1}/${ROOM_VARIANTS.length})  [N] Next Room`,
-      16,
-      24
-    );
+
+    // Selectable Room Options (top-left)
+    let tabX = 14;
+    const tabY = 12;
+    const tabW = 86;
+    const tabH = 26;
+
+    for (let i = 0; i < ROOM_VARIANTS.length; i++) {
+      const isSelected = i === state.variantIndex;
+      ctx.fillStyle = isSelected ? "rgba(74, 25, 28, 0.9)" : "rgba(12, 11, 16, 0.82)";
+      ctx.fillRect(tabX, tabY, tabW, tabH);
+      ctx.strokeStyle = isSelected ? "#c9a66b" : "#322c38";
+      ctx.lineWidth = isSelected ? 1.5 : 1;
+      ctx.strokeRect(tabX, tabY, tabW, tabH);
+
+      ctx.fillStyle = isSelected ? "#f0e6d2" : "#9e968e";
+      ctx.textAlign = "center";
+      ctx.fillText(`[${i + 1}] ${SLOT_LABELS[i]}`, tabX + tabW / 2, tabY + 17);
+
+      const idx = i;
+      state.uiButtons.push({
+        x: tabX,
+        y: tabY,
+        w: tabW,
+        h: tabH,
+        onClick: () => selectRoom(idx),
+      });
+
+      tabX += tabW + 8;
+    }
+
+    // Confirm Real Room button (top-right)
+    const confirmW = 190;
+    const confirmH = 26;
+    const confirmX = GAME_WIDTH - confirmW - 14;
+    const confirmY = 12;
+
+    ctx.fillStyle = "rgba(38, 28, 18, 0.9)";
+    ctx.fillRect(confirmX, confirmY, confirmW, confirmH);
+    ctx.strokeStyle = "#8a6d3b";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(confirmX, confirmY, confirmW, confirmH);
+
+    ctx.fillStyle = "#e6d5b8";
+    ctx.textAlign = "center";
+    ctx.fillText("[C] Confirm Real Room", confirmX + confirmW / 2, confirmY + 17);
+
+    state.uiButtons.push({
+      x: confirmX,
+      y: confirmY,
+      w: confirmW,
+      h: confirmH,
+      onClick: confirmRealRoom,
+    });
+
     ctx.restore();
 
     if (state.transitionAlpha > 0) {
       ctx.fillStyle = `rgba(0, 0, 0, ${state.transitionAlpha})`;
       ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    }
+
+    // Win / Lose Result Overlay
+    if (state.gameResult) {
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 4, 6, 0.86)";
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+      const isWin = state.gameResult === "win";
+      ctx.textAlign = "center";
+      ctx.fillStyle = isWin ? "#c9a66b" : "#9e2a2f";
+      ctx.font = 'bold 32px "Courier New", Courier, monospace';
+      ctx.fillText(
+        isWin ? "ORIGINAL ROOM IDENTIFIED" : "WRONG ROOM — TRAPPED",
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 - 24
+      );
+
+      ctx.fillStyle = "#cfc7bc";
+      ctx.font = '15px "Courier New", Courier, monospace';
+      ctx.fillText(
+        isWin
+          ? `You found the real Room 13 (${SLOT_LABELS[state.variantIndex]}) and escaped.`
+          : `${SLOT_LABELS[state.variantIndex]} was an anomaly (${getVariant().label}).`,
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 + 12
+      );
+
+      const btnW = 180;
+      const btnH = 34;
+      const btnX = (GAME_WIDTH - btnW) / 2;
+      const btnY = GAME_HEIGHT / 2 + 44;
+
+      ctx.fillStyle = "rgba(25, 20, 24, 0.95)";
+      ctx.fillRect(btnX, btnY, btnW, btnH);
+      ctx.strokeStyle = isWin ? "#c9a66b" : "#9e2a2f";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(btnX, btnY, btnW, btnH);
+
+      ctx.fillStyle = "#e8dfd5";
+      ctx.font = 'bold 14px "Courier New", Courier, monospace';
+      ctx.fillText("[R] Play Again", GAME_WIDTH / 2, btnY + 22);
+
+      state.uiButtons = [
+        {
+          x: btnX,
+          y: btnY,
+          w: btnW,
+          h: btnH,
+          onClick: resetGame,
+        },
+      ];
+
+      ctx.restore();
     }
   }
 
@@ -943,6 +1121,7 @@
 
   function start() {
     initCanvas();
+    shuffleRoomOrder();
     initInput();
     initDustMotes();
     requestAnimationFrame(gameLoop);
