@@ -1455,11 +1455,20 @@
     const timeLabel = isCritical ? `TIME ${mins}:${secs} !` : `TIME ${mins}:${secs}`;
     ctx.fillText(timeLabel, GAME_WIDTH - 220, 30);
 
-    // Inspection hint, score & clue counter (top-left below room tabs)
-    ctx.fillStyle = "rgba(185, 175, 165, 0.75)";
+    // Complete HUD status line (top-left below room tabs)
+    const puzzleStatus =
+      state.gameResult === "win"
+        ? "SOLVED"
+        : state.gameResult
+          ? "FAILED"
+          : state.isSelectingAnswer
+            ? "SELECTING"
+            : "INVESTIGATING";
+
+    ctx.fillStyle = "rgba(185, 175, 165, 0.78)";
     ctx.textAlign = "left";
     ctx.font = '12px "Courier New", Courier, monospace';
-    const hudText = `LEVEL ${state.level}  |  SCORE: ${state.score}  |  Notes: ${state.discoveredClues.size}  |  [H] Guide`;
+    const hudText = `LEVEL ${state.level}  |  ${SLOT_LABELS[state.variantIndex].toUpperCase()}  |  SCORE: ${state.score}  |  CLUES: ${state.discoveredClues.size}  |  STATUS: ${puzzleStatus}`;
     ctx.fillText(hudText, 16, 54);
 
     if (state.scorePopup) {
@@ -1467,6 +1476,12 @@
       ctx.font = 'bold 13px "Courier New", Courier, monospace';
       ctx.fillText(state.scorePopup.text, 16 + ctx.measureText(hudText).width + 12, 54);
     }
+
+    // Interaction instruction (top-right below Submit button)
+    ctx.fillStyle = "rgba(165, 158, 150, 0.65)";
+    ctx.font = '11px "Courier New", Courier, monospace';
+    ctx.textAlign = "right";
+    ctx.fillText("[E] Inspect  |  [H] Toggle Guide", GAME_WIDTH - 14, 54);
 
     // Beginner-friendly Level 1 guide bar
     if (state.showTutorial && !state.activeMessage && !state.isSelectingAnswer && !state.gameResult) {
