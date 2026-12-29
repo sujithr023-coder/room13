@@ -1003,12 +1003,7 @@
       ctx.fillStyle = "#c9a66b";
       ctx.font = 'bold 14px "Courier New", Courier, monospace';
       ctx.textAlign = "left";
-      const clueTag = state.activeMessage.isClue ? "  [ANOMALY CLUE]" : "";
-      ctx.fillText(
-        state.activeMessage.title.toUpperCase() + clueTag,
-        boxX + 18,
-        boxY + 24
-      );
+      ctx.fillText(state.activeMessage.title.toUpperCase(), boxX + 18, boxY + 24);
 
       ctx.fillStyle = "#d2cac0";
       ctx.font = '13px "Courier New", Courier, monospace';
@@ -1076,10 +1071,14 @@
       onClick: confirmRealRoom,
     });
 
-    // Clue counter (top-left below room tabs)
+    // Inspection hint & clue counter (top-left below room tabs)
     ctx.fillStyle = "rgba(185, 175, 165, 0.65)";
     ctx.textAlign = "left";
-    ctx.fillText(`Clues Found: ${state.discoveredClues.size}`, 16, 54);
+    ctx.fillText(
+      `Notes Logged: ${state.discoveredClues.size}  |  Move near objects & press [E] to inspect`,
+      16,
+      54
+    );
 
     ctx.restore();
 
