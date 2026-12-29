@@ -16,6 +16,14 @@
     floorY: 370,
   };
 
+  // Solid floor-footprint colliders for furniture & floor objects
+  const SOLID_COLLIDERS = [
+    { name: "Bed", x: 285, y: 345, w: 195, h: 32 },
+    { name: "Nightstand", x: 505, y: 348, w: 54, h: 28 },
+    { name: "Wooden Side Table", x: 615, y: 398, w: 60, h: 28 },
+    { name: "Worn Armchair", x: 714, y: 350, w: 80, h: 32 },
+  ];
+
   // Interactive room objects
   const INTERACTIVE_OBJECTS = [
     {
@@ -145,6 +153,42 @@
     });
   }
 
+  function getPlayerHitbox(x, y) {
+    return {
+      x: x - 14,
+      y: y - 10,
+      w: 28,
+      h: 14,
+    };
+  }
+
+  function rectsOverlap(a, b) {
+    return (
+      a.x < b.x + b.w &&
+      a.x + a.w > b.x &&
+      a.y < b.y + b.h &&
+      a.y + a.h > b.y
+    );
+  }
+
+  function collidesWithSolid(x, y) {
+    const hitbox = getPlayerHitbox(x, y);
+    return SOLID_COLLIDERS.some((solid) => rectsOverlap(hitbox, solid));
+  }
+
+  function clampToRoomWalls(p) {
+    const minY = ROOM.floorY + 16;
+    const maxY = GAME_HEIGHT - 16;
+    p.y = Math.max(minY, Math.min(maxY, p.y));
+
+    const t = (p.y - ROOM.floorY) / (GAME_HEIGHT - ROOM.floorY);
+    const leftWallX = ROOM.backLeft * (1 - t);
+    const rightWallX = ROOM.backRight + (GAME_WIDTH - ROOM.backRight) * t;
+    const halfWidth = 20;
+
+    p.x = Math.max(leftWallX + halfWidth, Math.min(rightWallX - halfWidth, p.x));
+  }
+
   function updatePlayer(dt) {
     const p = state.player;
     let dx = 0;
@@ -168,24 +212,24 @@
         p.facing = dy < 0 ? "up" : "down";
       }
 
-      p.x += dx * p.speed * dt;
-      p.y += dy * p.speed * dt;
+      // Axis-separated movement for smooth sliding along solid objects
+      const nextX = p.x + dx * p.speed * dt;
+      if (!collidesWithSolid(nextX, p.y)) {
+        p.x = nextX;
+      }
+
+      const nextY = p.y + dy * p.speed * dt;
+      if (!collidesWithSolid(p.x, nextY)) {
+        p.y = nextY;
+      }
+
       p.walkTimer += dt * 10;
     } else {
       p.walkTimer = 0;
     }
 
     // Clamp player within the perspective floor boundaries
-    const minY = ROOM.floorY + 16;
-    const maxY = GAME_HEIGHT - 16;
-    p.y = Math.max(minY, Math.min(maxY, p.y));
-
-    const t = (p.y - ROOM.floorY) / (GAME_HEIGHT - ROOM.floorY);
-    const leftWallX = ROOM.backLeft * (1 - t);
-    const rightWallX = ROOM.backRight + (GAME_WIDTH - ROOM.backRight) * t;
-    const halfWidth = 20;
-
-    p.x = Math.max(leftWallX + halfWidth, Math.min(rightWallX - halfWidth, p.x));
+    clampToRoomWalls(p);
 
     // Find nearest interactive object
     let closest = null;
