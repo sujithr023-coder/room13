@@ -237,6 +237,8 @@
     keys: new Set(),
     roomOrder: [0, 1, 2, 3],
     variantIndex: 0, // Index into roomOrder (0..3)
+    prevVariantIndex: 0,
+    flaggedRooms: new Set(), // Rooms marked as suspected anomalies
     transitionAlpha: 0,
     shiftPhase: 0,
     shiftTimer: 0,
@@ -282,9 +284,19 @@
   function selectRoom(index) {
     if (state.gameResult || index < 0 || index >= ROOM_VARIANTS.length) return;
     if (state.variantIndex !== index) {
+      state.prevVariantIndex = state.variantIndex;
       state.variantIndex = index;
       state.transitionAlpha = 1;
       state.activeMessage = null;
+    }
+  }
+
+  function toggleFlagRoom() {
+    if (state.gameResult) return;
+    if (state.flaggedRooms.has(state.variantIndex)) {
+      state.flaggedRooms.delete(state.variantIndex);
+    } else {
+      state.flaggedRooms.add(state.variantIndex);
     }
   }
 
@@ -326,6 +338,8 @@
     state.activeMessage = null;
     state.nearbyObject = null;
     state.discoveredClues.clear();
+    state.flaggedRooms.clear();
+    state.prevVariantIndex = 0;
     state.shiftPhase = 0;
     state.shiftTimer = 0;
     state.transitionAlpha = 1;
@@ -565,6 +579,14 @@
 
       if (key === "n" && !e.repeat) {
         selectRoom((state.variantIndex + 1) % ROOM_VARIANTS.length);
+      }
+
+      if (key === "q" && !e.repeat) {
+        selectRoom(state.prevVariantIndex);
+      }
+
+      if (key === "f" && !e.repeat) {
+        toggleFlagRoom();
       }
 
       if (key === "h" && !e.repeat) {
@@ -1355,15 +1377,17 @@
 
     for (let i = 0; i < ROOM_VARIANTS.length; i++) {
       const isSelected = i === state.variantIndex;
+      const isFlagged = state.flaggedRooms.has(i);
       ctx.fillStyle = isSelected ? "rgba(74, 25, 28, 0.9)" : "rgba(12, 11, 16, 0.82)";
       ctx.fillRect(tabX, tabY, tabW, tabH);
-      ctx.strokeStyle = isSelected ? "#c9a66b" : "#322c38";
+      ctx.strokeStyle = isSelected ? "#c9a66b" : isFlagged ? "#7a2a2e" : "#322c38";
       ctx.lineWidth = isSelected ? 1.5 : 1;
       ctx.strokeRect(tabX, tabY, tabW, tabH);
 
-      ctx.fillStyle = isSelected ? "#f0e6d2" : "#9e968e";
+      ctx.fillStyle = isSelected ? "#f0e6d2" : isFlagged ? "#b06568" : "#9e968e";
       ctx.textAlign = "center";
-      ctx.fillText(`[${i + 1}] ${SLOT_LABELS[i]}`, tabX + tabW / 2, tabY + 17);
+      const flagMark = isFlagged ? " ✗" : "";
+      ctx.fillText(`[${i + 1}] ${SLOT_LABELS[i]}${flagMark}`, tabX + tabW / 2, tabY + 17);
 
       const idx = i;
       state.uiButtons.push({
@@ -1461,7 +1485,7 @@
       ctx.textAlign = "center";
       ctx.font = '12px "Courier New", Courier, monospace';
       ctx.fillText(
-        "Move: [WASD/Arrows]   Inspect: [E]   Switch Rooms: [1-4 / N]   Submit Real Room: [C]   Hide: [H]",
+        "Move: [WASD/Arrows]   Inspect: [E]   Compare: [1-4/Q]   Flag: [F]   Submit: [C]   Hide: [H]",
         GAME_WIDTH / 2,
         guideY + 21
       );
