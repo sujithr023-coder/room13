@@ -114,7 +114,7 @@
   const SCORE_CLUE = 100;
   const SCORE_CORRECT_ROOM = 500;
   const SCORE_PER_SECOND = 10;
-  const LEVEL2_TIME_LIMIT = 75; // 1:15 for Level 2
+  const LEVEL2_TIME_LIMIT = 60; // Stricter 1:00 countdown for Level 2
 
   // Level 2: More disturbing hotel environment with broken furniture, distorted walls & shadows
   const LEVEL2_VARIANTS = [
@@ -1319,12 +1319,31 @@
     const totalSecs = Math.ceil(state.timeRemaining);
     const mins = String(Math.floor(totalSecs / 60)).padStart(2, "0");
     const secs = String(totalSecs % 60).padStart(2, "0");
-    const isLowTime = totalSecs <= 15;
+    const isLowTime = totalSecs <= 15 && !state.gameResult;
+    const isCritical = totalSecs <= 10 && !state.gameResult;
 
-    ctx.fillStyle = isLowTime ? "rgba(210, 60, 60, 0.95)" : "#e6d5b8";
+    // Subtle pulsing crimson border warning when time is low
+    if (isLowTime) {
+      const pulse = 0.12 + Math.abs(Math.sin(state.elapsed * 5)) * 0.18;
+      const warnGrad = ctx.createRadialGradient(
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2,
+        GAME_HEIGHT * 0.32,
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2,
+        GAME_WIDTH * 0.62
+      );
+      warnGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
+      warnGrad.addColorStop(1, `rgba(155, 18, 22, ${pulse})`);
+      ctx.fillStyle = warnGrad;
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    }
+
+    ctx.fillStyle = isLowTime ? "rgba(225, 65, 65, 0.98)" : "#e6d5b8";
     ctx.font = 'bold 15px "Courier New", Courier, monospace';
     ctx.textAlign = "right";
-    ctx.fillText(`TIME ${mins}:${secs}`, GAME_WIDTH - 220, 30);
+    const timeLabel = isCritical ? `TIME ${mins}:${secs} !` : `TIME ${mins}:${secs}`;
+    ctx.fillText(timeLabel, GAME_WIDTH - 220, 30);
 
     // Inspection hint, score & clue counter (top-left below room tabs)
     ctx.fillStyle = "rgba(185, 175, 165, 0.75)";
