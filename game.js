@@ -124,6 +124,7 @@
     nearbyObject: null,
     activeMessage: null,
     discoveredClues: new Set(),
+    showTutorial: true,
     isSelectingAnswer: false,
     chosenSlotIndex: null,
     gameResult: null, // null | "win" | "lose"
@@ -331,6 +332,10 @@
 
       if (key === "n" && !e.repeat) {
         selectRoom((state.variantIndex + 1) % ROOM_VARIANTS.length);
+      }
+
+      if (key === "h" && !e.repeat) {
+        state.showTutorial = !state.showTutorial;
       }
 
       if (key === "c" && !e.repeat) {
@@ -1096,10 +1101,33 @@
     ctx.fillStyle = "rgba(185, 175, 165, 0.65)";
     ctx.textAlign = "left";
     ctx.fillText(
-      `Notes Logged: ${state.discoveredClues.size}  |  Move near objects & press [E] to inspect`,
+      `LEVEL 1  |  Notes Logged: ${state.discoveredClues.size}  |  [H] Guide`,
       16,
       54
     );
+
+    // Beginner-friendly Level 1 guide bar
+    if (state.showTutorial && !state.activeMessage && !state.isSelectingAnswer && !state.gameResult) {
+      const guideW = 740;
+      const guideH = 34;
+      const guideX = (GAME_WIDTH - guideW) / 2;
+      const guideY = GAME_HEIGHT - guideH - 12;
+
+      ctx.fillStyle = "rgba(10, 9, 14, 0.86)";
+      ctx.fillRect(guideX, guideY, guideW, guideH);
+      ctx.strokeStyle = "#3a323d";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(guideX, guideY, guideW, guideH);
+
+      ctx.fillStyle = "#c9bfb2";
+      ctx.textAlign = "center";
+      ctx.font = '12px "Courier New", Courier, monospace';
+      ctx.fillText(
+        "Move: [WASD/Arrows]   Inspect: [E]   Switch Rooms: [1-4 / N]   Submit Real Room: [C]   Hide: [H]",
+        GAME_WIDTH / 2,
+        guideY + 21
+      );
+    }
 
     ctx.restore();
 
