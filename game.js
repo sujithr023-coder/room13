@@ -135,6 +135,7 @@
       mirrorGhost: false,
       candleLit: true,
       doorPlateFlipped: false,
+      doorOffsetX: 0,
       flickerRate: 10.5,
       tableX: 615,
       chairX: 720,
@@ -160,6 +161,7 @@
       mirrorGhost: false,
       candleLit: true,
       doorPlateFlipped: false,
+      doorOffsetX: 0,
       flickerRate: 11.5,
       tableX: 615,
       chairX: 720,
@@ -185,6 +187,7 @@
       mirrorGhost: true, // Reflection in mirror
       candleLit: true,
       doorPlateFlipped: false,
+      doorOffsetX: 0,
       flickerRate: 12.0,
       tableX: 590,
       chairX: 720,
@@ -210,6 +213,7 @@
       mirrorGhost: true,
       candleLit: false,
       doorPlateFlipped: true,
+      doorOffsetX: 42, // Unusual door position shifted toward center
       flickerRate: 16.0, // Rapid erratic flicker
       tableX: 615,
       chairX: 680,
@@ -344,7 +348,9 @@
   }
 
   function getDoorX() {
-    return state.level === 2 && state.shiftPhase === 1 ? 178 : 148;
+    const v = getVariant();
+    const shiftX = state.level === 2 && state.shiftPhase === 1 ? 30 : 0;
+    return 148 + shiftX + (v.doorOffsetX || 0);
   }
 
   function getSolidColliders() {
@@ -936,12 +942,14 @@
     ctx.fillStyle = "#1b1d24";
     ctx.fillRect(-26, -38, 52, 76);
     if (v.mirrorGhost) {
-      ctx.fillStyle = "rgba(8, 8, 12, 0.75)";
+      const leanX = Math.sin(state.elapsed * 1.6) * 5;
+      const scale = 1 + Math.sin(state.elapsed * 1.1) * 0.12;
+      ctx.fillStyle = "rgba(8, 8, 12, 0.78)";
       ctx.beginPath();
-      ctx.arc(0, -10, 9, 0, Math.PI * 2);
+      ctx.arc(leanX, -10, 9 * scale, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.ellipse(0, 16, 15, 18, 0, Math.PI, Math.PI * 2);
+      ctx.ellipse(leanX, 16, 15 * scale, 18 * scale, 0, Math.PI, Math.PI * 2);
       ctx.fill();
     }
     ctx.strokeStyle = "#2d231c";
@@ -1064,15 +1072,17 @@
     ctx.fillRect(chairX + 60, chairY + 18, 14, 36);
     ctx.restore();
 
-    // Mysterious lurking shadow in Level 2
+    // Mysterious moving shadow in Level 2
     if (v.extraShadow) {
+      const shadowX = 815 + Math.sin(state.elapsed * 0.9) * 26;
+      const shadowY = 290 + Math.cos(state.elapsed * 1.3) * 6;
       ctx.save();
       ctx.fillStyle = "rgba(4, 3, 6, 0.85)";
       ctx.beginPath();
-      ctx.ellipse(815, 290, 18, 58, 0, 0, Math.PI * 2);
+      ctx.ellipse(shadowX, shadowY, 18, 58, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(815, 222, 13, 0, Math.PI * 2);
+      ctx.arc(shadowX, shadowY - 68, 13, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
