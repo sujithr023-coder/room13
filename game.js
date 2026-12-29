@@ -28,11 +28,14 @@
       lampScale: 1,
       moonColor: [110, 155, 180],
       clockHourAngle: -Math.PI / 2,
+      clockOffsetY: 0,
+      paintingMissing: false,
       paintingAngle: -0.03,
       paintingEyes: false,
       mirrorGhost: false,
       candleLit: true,
       doorPlateFlipped: false,
+      flickerRate: 4.2,
       tableX: 615,
       chairX: 720,
       chairY: 320,
@@ -47,11 +50,14 @@
       lampScale: 0.9,
       moonColor: [95, 145, 175],
       clockHourAngle: 0, // Clock frozen at 3:00
+      clockOffsetY: 22, // Unusual lower clock position
+      paintingMissing: false,
       paintingAngle: 0.08, // Tilted opposite way
       paintingEyes: true, // Faint eyes in portrait
       mirrorGhost: false,
       candleLit: true,
       doorPlateFlipped: false,
+      flickerRate: 6.5,
       tableX: 585, // Table shifted left
       chairX: 720,
       chairY: 320,
@@ -66,11 +72,14 @@
       lampScale: 0.72, // Dimmer lamp
       moonColor: [100, 150, 185],
       clockHourAngle: -Math.PI / 2,
+      clockOffsetY: 0,
+      paintingMissing: true, // Missing painting (dust mark + nail left behind)
       paintingAngle: -0.03,
       paintingEyes: false,
-      mirrorGhost: true, // Shadowy figure in mirror
+      mirrorGhost: true, // Incorrect mirror reflection
       candleLit: true,
       doorPlateFlipped: true, // "13" plate upside down
+      flickerRate: 5.0,
       tableX: 615,
       chairX: 735, // Armchair shifted
       chairY: 332,
@@ -85,11 +94,14 @@
       lampScale: 0.85,
       moonColor: [150, 95, 110], // Eerie pale-red moonlight
       clockHourAngle: Math.PI / 2, // Clock at 6:00
+      clockOffsetY: 0,
+      paintingMissing: false,
       paintingAngle: -0.05,
       paintingEyes: true,
       mirrorGhost: true,
       candleLit: false, // Candle extinguished
       doorPlateFlipped: false,
+      flickerRate: 14.0, // Rapid flickering light
       tableX: 615,
       chairX: 710,
       chairY: 320,
@@ -111,6 +123,7 @@
     transitionAlpha: 0,
     nearbyObject: null,
     activeMessage: null,
+    discoveredClues: new Set(),
     gameResult: null, // null | "win" | "lose"
     uiButtons: [],
     player: {
@@ -161,6 +174,7 @@
     state.gameResult = null;
     state.activeMessage = null;
     state.nearbyObject = null;
+    state.discoveredClues.clear();
     state.transitionAlpha = 1;
     state.player.x = 480;
     state.player.y = 445;
@@ -196,17 +210,24 @@
         x: 285,
         y: 375,
         radius: 70,
-        message: "The hands are frozen, yet a faint ticking echoes in the dark.",
+        isClue: v.clockOffsetY !== 0 || v.clockHourAngle !== -Math.PI / 2,
+        message:
+          v.clockOffsetY !== 0
+            ? "The clock hangs unusually low, its hands frozen at 3:00."
+            : "The hands are frozen, yet a faint ticking echoes in the dark.",
       },
       {
         id: "painting",
-        name: "Faded Portrait",
+        name: v.paintingMissing ? "Empty Wall Hook" : "Faded Portrait",
         x: 410,
         y: 375,
         radius: 70,
-        message: v.paintingEyes
-          ? "Two faint red pinpoints stare back from the dark canvas."
-          : "The eyes seem to follow you, though the canvas is cracked.",
+        isClue: v.paintingMissing || v.paintingEyes,
+        message: v.paintingMissing
+          ? "The painting is missing—only a faded dust outline and a nail remain."
+          : v.paintingEyes
+            ? "Two faint red pinpoints stare back from the dark canvas."
+            : "The eyes seem to follow you, though the canvas is cracked.",
       },
       {
         id: "lamp",
@@ -300,9 +321,14 @@
         if (state.activeMessage) {
           state.activeMessage = null;
         } else if (state.nearbyObject) {
+          const v = getVariant();
+          if (state.nearbyObject.isClue) {
+            state.discoveredClues.add(`${v.id}:${state.nearbyObject.id}`);
+          }
           state.activeMessage = {
             title: state.nearbyObject.name,
             text: state.nearbyObject.message,
+            isClue: Boolean(state.nearbyObject.isClue),
           };
         }
       }
@@ -433,10 +459,12 @@
       state.transitionAlpha = Math.max(0, state.transitionAlpha - dt * 1.8);
     }
 
-    // Subtle organic lamp & ambient flicker
-    const baseFlicker = 0.9 + Math.sin(state.elapsed * 4.2) * 0.05;
-    const randomDip = Math.random() < 0.025 ? Math.random() * 0.22 : 0;
-    state.flickerIntensity = Math.max(0.6, baseFlicker - randomDip);
+    // Subtle organic lamp & ambient flicker (faster in anomalous rooms)
+    const v = getVariant();
+    const baseFlicker = 0.9 + Math.sin(state.elapsed * v.flickerRate) * 0.05;
+    const dipChance = v.flickerRate > 8 ? 0.07 : 0.025;
+    const randomDip = Math.random() < dipChance ? Math.random() * 0.24 : 0;
+    state.flickerIntensity = Math.max(0.55, baseFlicker - randomDip);
 
     updatePlayer(dt);
 
@@ -718,7 +746,7 @@
 
     // 4. Antique Wall Clock (left-center back wall)
     const clockX = 285;
-    const clockY = 175;
+    const clockY = 175 + v.clockOffsetY;
     ctx.fillStyle = "#241914";
     ctx.fillRect(clockX - 18, clockY - 26, 36, 70);
     ctx.strokeStyle = "#120c09";
@@ -751,27 +779,40 @@
     ctx.arc(clockX, clockY + 35, 4, 0, Math.PI * 2);
     ctx.fill();
 
-    // 5. Faded Portrait Painting (center-left back wall)
+    // 5. Faded Portrait Painting (or missing painting dust outline)
     ctx.save();
     ctx.translate(410, 180);
-    ctx.rotate(v.paintingAngle);
-    ctx.fillStyle = "#18151c";
-    ctx.fillRect(-30, -38, 60, 76);
-    ctx.strokeStyle = "#3a2d20";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(-30, -38, 60, 76);
-    // Silhouette figure
-    ctx.fillStyle = "#0b090e";
-    ctx.beginPath();
-    ctx.arc(0, -10, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(0, 18, 18, 16, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    if (v.paintingEyes) {
-      ctx.fillStyle = "rgba(180, 35, 35, 0.85)";
-      ctx.fillRect(-5, -12, 2.5, 2.5);
-      ctx.fillRect(3, -12, 2.5, 2.5);
+    if (v.paintingMissing) {
+      ctx.fillStyle = "rgba(10, 9, 13, 0.45)";
+      ctx.fillRect(-30, -38, 60, 76);
+      ctx.strokeStyle = "rgba(90, 82, 76, 0.25)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-30, -38, 60, 76);
+      // Nail
+      ctx.fillStyle = "#5c534a";
+      ctx.beginPath();
+      ctx.arc(0, -42, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.rotate(v.paintingAngle);
+      ctx.fillStyle = "#18151c";
+      ctx.fillRect(-30, -38, 60, 76);
+      ctx.strokeStyle = "#3a2d20";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(-30, -38, 60, 76);
+      // Silhouette figure
+      ctx.fillStyle = "#0b090e";
+      ctx.beginPath();
+      ctx.arc(0, -10, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, 18, 18, 16, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      if (v.paintingEyes) {
+        ctx.fillStyle = "rgba(180, 35, 35, 0.85)";
+        ctx.fillRect(-5, -12, 2.5, 2.5);
+        ctx.fillRect(3, -12, 2.5, 2.5);
+      }
     }
     ctx.restore();
 
@@ -962,7 +1003,12 @@
       ctx.fillStyle = "#c9a66b";
       ctx.font = 'bold 14px "Courier New", Courier, monospace';
       ctx.textAlign = "left";
-      ctx.fillText(state.activeMessage.title.toUpperCase(), boxX + 18, boxY + 24);
+      const clueTag = state.activeMessage.isClue ? "  [ANOMALY CLUE]" : "";
+      ctx.fillText(
+        state.activeMessage.title.toUpperCase() + clueTag,
+        boxX + 18,
+        boxY + 24
+      );
 
       ctx.fillStyle = "#d2cac0";
       ctx.font = '13px "Courier New", Courier, monospace';
@@ -1029,6 +1075,11 @@
       h: confirmH,
       onClick: confirmRealRoom,
     });
+
+    // Clue counter (top-left below room tabs)
+    ctx.fillStyle = "rgba(185, 175, 165, 0.65)";
+    ctx.textAlign = "left";
+    ctx.fillText(`Clues Found: ${state.discoveredClues.size}`, 16, 54);
 
     ctx.restore();
 
