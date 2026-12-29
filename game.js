@@ -110,11 +110,13 @@
 
   // Room slot labels (neutral so the player must inspect to find the original)
   const SLOT_LABELS = ["Room A", "Room B", "Room C", "Room D"];
+  const LEVEL1_TIME_LIMIT = 90; // 1:30 for Level 1
 
   // Game state
   const state = {
     lastTime: 0,
     elapsed: 0,
+    timeRemaining: LEVEL1_TIME_LIMIT,
     flickerIntensity: 1,
     dustMotes: [],
     keys: new Set(),
@@ -182,6 +184,7 @@
 
   function resetGame() {
     shuffleRoomOrder();
+    state.timeRemaining = LEVEL1_TIME_LIMIT;
     state.gameResult = null;
     state.isSelectingAnswer = false;
     state.chosenSlotIndex = null;
@@ -483,6 +486,14 @@
     state.elapsed += dt;
     if (state.transitionAlpha > 0) {
       state.transitionAlpha = Math.max(0, state.transitionAlpha - dt * 1.8);
+    }
+
+    if (!state.gameResult) {
+      state.timeRemaining = Math.max(0, state.timeRemaining - dt);
+      if (state.timeRemaining <= 0) {
+        state.isSelectingAnswer = false;
+        state.gameResult = "timeout";
+      }
     }
 
     // Subtle organic lamp & ambient flicker (faster in anomalous rooms)
@@ -1097,6 +1108,17 @@
       onClick: openAnswerSelection,
     });
 
+    // Countdown Timer (top-center-right)
+    const totalSecs = Math.ceil(state.timeRemaining);
+    const mins = String(Math.floor(totalSecs / 60)).padStart(2, "0");
+    const secs = String(totalSecs % 60).padStart(2, "0");
+    const isLowTime = totalSecs <= 15;
+
+    ctx.fillStyle = isLowTime ? "rgba(210, 60, 60, 0.95)" : "#e6d5b8";
+    ctx.font = 'bold 15px "Courier New", Courier, monospace';
+    ctx.textAlign = "right";
+    ctx.fillText(`TIME ${mins}:${secs}`, GAME_WIDTH - 220, 30);
+
     // Inspection hint & clue counter (top-left below room tabs)
     ctx.fillStyle = "rgba(185, 175, 165, 0.65)";
     ctx.textAlign = "left";
@@ -1224,6 +1246,7 @@
       ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
       const isWin = state.gameResult === "win";
+      const isTimeout = state.gameResult === "timeout";
       const chosenIdx = state.chosenSlotIndex ?? state.variantIndex;
       const chosenVariant = ROOM_VARIANTS[state.roomOrder[chosenIdx]];
       const realSlotIdx = state.roomOrder.indexOf(0);
@@ -1232,7 +1255,11 @@
       ctx.fillStyle = isWin ? "#c9a66b" : "#9e2a2f";
       ctx.font = 'bold 32px "Courier New", Courier, monospace';
       ctx.fillText(
-        isWin ? "CORRECT — YOU ESCAPED!" : "INCORRECT — TRAPPED IN ROOM 13",
+        isWin
+          ? "CORRECT — YOU ESCAPED!"
+          : isTimeout
+            ? "TIME'S UP — TRAPPED IN ROOM 13"
+            : "INCORRECT — TRAPPED IN ROOM 13",
         GAME_WIDTH / 2,
         GAME_HEIGHT / 2 - 24
       );
@@ -1242,7 +1269,9 @@
       ctx.fillText(
         isWin
           ? `${SLOT_LABELS[chosenIdx]} was the real Room 13.`
-          : `${SLOT_LABELS[chosenIdx]} was an anomaly (${chosenVariant.label}). Real room: ${SLOT_LABELS[realSlotIdx]}.`,
+          : isTimeout
+            ? `You ran out of time. The real room was ${SLOT_LABELS[realSlotIdx]}.`
+            : `${SLOT_LABELS[chosenIdx]} was an anomaly (${chosenVariant.label}). Real room: ${SLOT_LABELS[realSlotIdx]}.`,
         GAME_WIDTH / 2,
         GAME_HEIGHT / 2 + 12
       );
