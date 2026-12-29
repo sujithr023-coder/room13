@@ -114,11 +114,117 @@
   const SCORE_CLUE = 100;
   const SCORE_CORRECT_ROOM = 500;
   const SCORE_PER_SECOND = 10;
+  const LEVEL2_TIME_LIMIT = 75; // 1:15 for Level 2
+
+  // Level 2: More disturbing hotel environment with broken furniture, distorted walls & shadows
+  const LEVEL2_VARIANTS = [
+    {
+      id: 0,
+      label: "LEVEL 2 — ORIGINAL",
+      wallTop: "#140f14",
+      wallMid: "#1a1218",
+      wallBot: "#0d090c",
+      lampColor: [185, 105, 65],
+      lampScale: 0.85,
+      moonColor: [110, 125, 150],
+      clockHourAngle: -Math.PI / 2,
+      clockOffsetY: 0,
+      paintingMissing: false,
+      paintingAngle: -0.06,
+      paintingEyes: true,
+      mirrorGhost: false,
+      candleLit: true,
+      doorPlateFlipped: false,
+      flickerRate: 10.5,
+      tableX: 615,
+      chairX: 720,
+      chairY: 325,
+      brokenFurniture: true,
+      distortedWalls: true,
+      extraShadow: false,
+    },
+    {
+      id: 1,
+      label: "LEVEL 2 — SHADOW LURKER",
+      wallTop: "#140f14",
+      wallMid: "#1a1218",
+      wallBot: "#0d090c",
+      lampColor: [185, 105, 65],
+      lampScale: 0.8,
+      moonColor: [110, 125, 150],
+      clockHourAngle: -Math.PI / 2,
+      clockOffsetY: 0,
+      paintingMissing: false,
+      paintingAngle: -0.06,
+      paintingEyes: true,
+      mirrorGhost: false,
+      candleLit: true,
+      doorPlateFlipped: false,
+      flickerRate: 11.5,
+      tableX: 615,
+      chairX: 720,
+      chairY: 325,
+      brokenFurniture: true,
+      distortedWalls: true,
+      extraShadow: true, // Mysterious shadow figure in corner
+    },
+    {
+      id: 2,
+      label: "LEVEL 2 — THE WATCHER",
+      wallTop: "#140f14",
+      wallMid: "#1a1218",
+      wallBot: "#0d090c",
+      lampColor: [170, 95, 60],
+      lampScale: 0.72,
+      moonColor: [110, 125, 150],
+      clockHourAngle: Math.PI / 2, // Clock at 6:00
+      clockOffsetY: 18,
+      paintingMissing: true,
+      paintingAngle: -0.06,
+      paintingEyes: false,
+      mirrorGhost: true, // Reflection in mirror
+      candleLit: true,
+      doorPlateFlipped: false,
+      flickerRate: 12.0,
+      tableX: 590,
+      chairX: 720,
+      chairY: 325,
+      brokenFurniture: true,
+      distortedWalls: true,
+      extraShadow: false,
+    },
+    {
+      id: 3,
+      label: "LEVEL 2 — BLACKOUT",
+      wallTop: "#180d12",
+      wallMid: "#201016",
+      wallBot: "#0f070a",
+      lampColor: [195, 75, 55],
+      lampScale: 0.65,
+      moonColor: [140, 80, 95],
+      clockHourAngle: -Math.PI / 2,
+      clockOffsetY: 0,
+      paintingMissing: false,
+      paintingAngle: 0.09,
+      paintingEyes: true,
+      mirrorGhost: true,
+      candleLit: false,
+      doorPlateFlipped: true,
+      flickerRate: 16.0, // Rapid erratic flicker
+      tableX: 615,
+      chairX: 680,
+      chairY: 350,
+      brokenFurniture: true,
+      distortedWalls: true,
+      extraShadow: false,
+    },
+  ];
 
   // Game state
   const state = {
     lastTime: 0,
     elapsed: 0,
+    level: 1,
     timeRemaining: LEVEL1_TIME_LIMIT,
     score: 0,
     scorePopup: null,
@@ -156,8 +262,12 @@
     state.variantIndex = 0;
   }
 
+  function getVariantsForLevel() {
+    return state.level === 2 ? LEVEL2_VARIANTS : ROOM_VARIANTS;
+  }
+
   function getVariant() {
-    return ROOM_VARIANTS[state.roomOrder[state.variantIndex]];
+    return getVariantsForLevel()[state.roomOrder[state.variantIndex]];
   }
 
   function selectRoom(index) {
@@ -183,7 +293,7 @@
     if (state.gameResult) return;
     state.isSelectingAnswer = false;
     state.chosenSlotIndex = slotIndex;
-    const chosenVariant = ROOM_VARIANTS[state.roomOrder[slotIndex]];
+    const chosenVariant = getVariantsForLevel()[state.roomOrder[slotIndex]];
     if (chosenVariant.id === 0) {
       const timeBonus = Math.ceil(state.timeRemaining) * SCORE_PER_SECOND;
       state.score += SCORE_CORRECT_ROOM + timeBonus;
@@ -193,10 +303,13 @@
     }
   }
 
-  function resetGame() {
+  function startLevel(levelNum) {
+    state.level = levelNum;
     shuffleRoomOrder();
-    state.timeRemaining = LEVEL1_TIME_LIMIT;
-    state.score = 0;
+    state.timeRemaining = levelNum === 2 ? LEVEL2_TIME_LIMIT : LEVEL1_TIME_LIMIT;
+    if (levelNum === 1) {
+      state.score = 0;
+    }
     state.scorePopup = null;
     state.gameResult = null;
     state.isSelectingAnswer = false;
@@ -208,6 +321,10 @@
     state.player.x = 480;
     state.player.y = 445;
     state.player.facing = "down";
+  }
+
+  function resetGame() {
+    startLevel(1);
   }
 
   function getSolidColliders() {
@@ -320,6 +437,8 @@
       if (state.gameResult) {
         if (key === "r" && !e.repeat) {
           resetGame();
+        } else if (key === "enter" && state.gameResult === "win" && state.level === 1 && !e.repeat) {
+          startLevel(2);
         }
         return;
       }
@@ -572,13 +691,14 @@
     ctx.fillStyle = wallGrad;
     ctx.fillRect(backLeft, ceilingY, backRight - backLeft, floorY - ceilingY);
 
-    // Faded vertical wallpaper stripes on back wall
+    // Faded vertical wallpaper stripes on back wall (distorted in Level 2)
     ctx.strokeStyle = "rgba(10, 9, 14, 0.45)";
     ctx.lineWidth = 2;
+    const skew = v.distortedWalls ? Math.sin(state.elapsed * 1.2) * 8 : 0;
     for (let x = backLeft + 18; x < backRight; x += 26) {
       ctx.beginPath();
       ctx.moveTo(x, ceilingY);
-      ctx.lineTo(x, floorY);
+      ctx.lineTo(x + skew, floorY);
       ctx.stroke();
     }
 
@@ -894,14 +1014,34 @@
       ctx.fill();
     }
 
-    // 7. Worn Armchair (right side)
+    // 7. Worn Armchair (right side — broken/tilted in Level 2)
     const chairX = v.chairX;
     const chairY = v.chairY;
+    ctx.save();
+    if (v.brokenFurniture) {
+      ctx.translate(chairX + 34, chairY + 27);
+      ctx.rotate(-0.12);
+      ctx.translate(-(chairX + 34), -(chairY + 27));
+    }
     ctx.fillStyle = "#2a1d1f";
     ctx.fillRect(chairX, chairY, 68, 54);
     ctx.fillStyle = "#1e1416";
     ctx.fillRect(chairX - 6, chairY + 18, 14, 36);
     ctx.fillRect(chairX + 60, chairY + 18, 14, 36);
+    ctx.restore();
+
+    // Mysterious lurking shadow in Level 2
+    if (v.extraShadow) {
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 3, 6, 0.85)";
+      ctx.beginPath();
+      ctx.ellipse(815, 290, 18, 58, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(815, 222, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function renderLighting() {
@@ -1146,7 +1286,7 @@
     ctx.fillStyle = "rgba(185, 175, 165, 0.75)";
     ctx.textAlign = "left";
     ctx.font = '12px "Courier New", Courier, monospace';
-    const hudText = `LEVEL 1  |  SCORE: ${state.score}  |  Notes: ${state.discoveredClues.size}  |  [H] Guide`;
+    const hudText = `LEVEL ${state.level}  |  SCORE: ${state.score}  |  Notes: ${state.discoveredClues.size}  |  [H] Guide`;
     ctx.fillText(hudText, 16, 54);
 
     if (state.scorePopup) {
@@ -1275,7 +1415,7 @@
       const isWin = state.gameResult === "win";
       const isTimeout = state.gameResult === "timeout";
       const chosenIdx = state.chosenSlotIndex ?? state.variantIndex;
-      const chosenVariant = ROOM_VARIANTS[state.roomOrder[chosenIdx]];
+      const chosenVariant = getVariantsForLevel()[state.roomOrder[chosenIdx]];
       const realSlotIdx = state.roomOrder.indexOf(0);
 
       ctx.textAlign = "center";
@@ -1327,6 +1467,30 @@
           onClick: resetGame,
         },
       ];
+
+      if (isWin && state.level === 1) {
+        const nextW = 200;
+        const nextH = 34;
+        const nextX = (GAME_WIDTH - nextW) / 2;
+        const nextY = btnY + 44;
+
+        ctx.fillStyle = "rgba(48, 28, 20, 0.95)";
+        ctx.fillRect(nextX, nextY, nextW, nextH);
+        ctx.strokeStyle = "#c9a66b";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(nextX, nextY, nextW, nextH);
+
+        ctx.fillStyle = "#f0e6d2";
+        ctx.fillText("[Enter] Next: Level 2", GAME_WIDTH / 2, nextY + 22);
+
+        state.uiButtons.push({
+          x: nextX,
+          y: nextY,
+          w: nextW,
+          h: nextH,
+          onClick: () => startLevel(2),
+        });
+      }
 
       ctx.restore();
     }
