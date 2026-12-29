@@ -111,12 +111,17 @@
   // Room slot labels (neutral so the player must inspect to find the original)
   const SLOT_LABELS = ["Room A", "Room B", "Room C", "Room D"];
   const LEVEL1_TIME_LIMIT = 90; // 1:30 for Level 1
+  const SCORE_CLUE = 100;
+  const SCORE_CORRECT_ROOM = 500;
+  const SCORE_PER_SECOND = 10;
 
   // Game state
   const state = {
     lastTime: 0,
     elapsed: 0,
     timeRemaining: LEVEL1_TIME_LIMIT,
+    score: 0,
+    scorePopup: null,
     flickerIntensity: 1,
     dustMotes: [],
     keys: new Set(),
@@ -179,12 +184,20 @@
     state.isSelectingAnswer = false;
     state.chosenSlotIndex = slotIndex;
     const chosenVariant = ROOM_VARIANTS[state.roomOrder[slotIndex]];
-    state.gameResult = chosenVariant.id === 0 ? "win" : "lose";
+    if (chosenVariant.id === 0) {
+      const timeBonus = Math.ceil(state.timeRemaining) * SCORE_PER_SECOND;
+      state.score += SCORE_CORRECT_ROOM + timeBonus;
+      state.gameResult = "win";
+    } else {
+      state.gameResult = "lose";
+    }
   }
 
   function resetGame() {
     shuffleRoomOrder();
     state.timeRemaining = LEVEL1_TIME_LIMIT;
+    state.score = 0;
+    state.scorePopup = null;
     state.gameResult = null;
     state.isSelectingAnswer = false;
     state.chosenSlotIndex = null;
@@ -351,8 +364,11 @@
           state.activeMessage = null;
         } else if (state.nearbyObject) {
           const v = getVariant();
-          if (state.nearbyObject.isClue) {
-            state.discoveredClues.add(`${v.id}:${state.nearbyObject.id}`);
+          const clueKey = `${v.id}:${state.nearbyObject.id}`;
+          if (state.nearbyObject.isClue && !state.discoveredClues.has(clueKey)) {
+            state.discoveredClues.add(clueKey);
+            state.score += SCORE_CLUE;
+            state.scorePopup = { text: `+${SCORE_CLUE}`, timer: 1.5 };
           }
           state.activeMessage = {
             title: state.nearbyObject.name,
@@ -486,6 +502,13 @@
     state.elapsed += dt;
     if (state.transitionAlpha > 0) {
       state.transitionAlpha = Math.max(0, state.transitionAlpha - dt * 1.8);
+    }
+
+    if (state.scorePopup) {
+      state.scorePopup.timer -= dt;
+      if (state.scorePopup.timer <= 0) {
+        state.scorePopup = null;
+      }
     }
 
     if (!state.gameResult) {
@@ -1119,14 +1142,18 @@
     ctx.textAlign = "right";
     ctx.fillText(`TIME ${mins}:${secs}`, GAME_WIDTH - 220, 30);
 
-    // Inspection hint & clue counter (top-left below room tabs)
-    ctx.fillStyle = "rgba(185, 175, 165, 0.65)";
+    // Inspection hint, score & clue counter (top-left below room tabs)
+    ctx.fillStyle = "rgba(185, 175, 165, 0.75)";
     ctx.textAlign = "left";
-    ctx.fillText(
-      `LEVEL 1  |  Notes Logged: ${state.discoveredClues.size}  |  [H] Guide`,
-      16,
-      54
-    );
+    ctx.font = '12px "Courier New", Courier, monospace';
+    const hudText = `LEVEL 1  |  SCORE: ${state.score}  |  Notes: ${state.discoveredClues.size}  |  [H] Guide`;
+    ctx.fillText(hudText, 16, 54);
+
+    if (state.scorePopup) {
+      ctx.fillStyle = `rgba(201, 166, 107, ${Math.min(1, state.scorePopup.timer)})`;
+      ctx.font = 'bold 13px "Courier New", Courier, monospace';
+      ctx.fillText(state.scorePopup.text, 16 + ctx.measureText(hudText).width + 12, 54);
+    }
 
     // Beginner-friendly Level 1 guide bar
     if (state.showTutorial && !state.activeMessage && !state.isSelectingAnswer && !state.gameResult) {
@@ -1268,10 +1295,10 @@
       ctx.font = '15px "Courier New", Courier, monospace';
       ctx.fillText(
         isWin
-          ? `${SLOT_LABELS[chosenIdx]} was the real Room 13.`
+          ? `${SLOT_LABELS[chosenIdx]} was the real Room 13. Final Score: ${state.score}`
           : isTimeout
-            ? `You ran out of time. The real room was ${SLOT_LABELS[realSlotIdx]}.`
-            : `${SLOT_LABELS[chosenIdx]} was an anomaly (${chosenVariant.label}). Real room: ${SLOT_LABELS[realSlotIdx]}.`,
+            ? `You ran out of time. Real room: ${SLOT_LABELS[realSlotIdx]}. Score: ${state.score}`
+            : `${SLOT_LABELS[chosenIdx]} was an anomaly (${chosenVariant.label}). Real room: ${SLOT_LABELS[realSlotIdx]}. Score: ${state.score}`,
         GAME_WIDTH / 2,
         GAME_HEIGHT / 2 + 12
       );
