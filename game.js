@@ -42,68 +42,68 @@
     },
     {
       id: 1,
-      label: "ROOM 13 — SHIFTED",
-      wallTop: "#15141c",
-      wallMid: "#1b1922",
-      wallBot: "#100e15",
-      lampColor: [185, 115, 70],
-      lampScale: 0.9,
-      moonColor: [95, 145, 175],
-      clockHourAngle: 0, // Clock frozen at 3:00
-      clockOffsetY: 22, // Unusual lower clock position
+      label: "ROOM 13 — MOVED CHAIR",
+      wallTop: "#17151e",
+      wallMid: "#1f1c26",
+      wallBot: "#121017",
+      lampColor: [210, 140, 65],
+      lampScale: 1,
+      moonColor: [110, 155, 180],
+      clockHourAngle: -Math.PI / 2,
+      clockOffsetY: 0,
       paintingMissing: false,
-      paintingAngle: 0.08, // Tilted opposite way
-      paintingEyes: true, // Faint eyes in portrait
+      paintingAngle: -0.03,
+      paintingEyes: false,
       mirrorGhost: false,
       candleLit: true,
       doorPlateFlipped: false,
-      flickerRate: 6.5,
-      tableX: 585, // Table shifted left
+      flickerRate: 4.2,
+      tableX: 615,
+      chairX: 665, // Chair noticeably moved forward & left
+      chairY: 360,
+    },
+    {
+      id: 2,
+      label: "ROOM 13 — CLOCK POSITION",
+      wallTop: "#17151e",
+      wallMid: "#1f1c26",
+      wallBot: "#121017",
+      lampColor: [210, 140, 65],
+      lampScale: 1,
+      moonColor: [110, 155, 180],
+      clockHourAngle: 0, // Clock at 3:00
+      clockOffsetY: 28, // Clock hanging noticeably lower
+      paintingMissing: false,
+      paintingAngle: -0.03,
+      paintingEyes: false,
+      mirrorGhost: false,
+      candleLit: true,
+      doorPlateFlipped: false,
+      flickerRate: 4.2,
+      tableX: 615,
       chairX: 720,
       chairY: 320,
     },
     {
-      id: 2,
-      label: "ROOM 13 — THE WATCHER",
-      wallTop: "#14131a",
-      wallMid: "#1a1820",
-      wallBot: "#0e0d12",
-      lampColor: [170, 120, 60],
-      lampScale: 0.72, // Dimmer lamp
-      moonColor: [100, 150, 185],
+      id: 3,
+      label: "ROOM 13 — MISSING DECORATION",
+      wallTop: "#17151e",
+      wallMid: "#1f1c26",
+      wallBot: "#121017",
+      lampColor: [210, 140, 65],
+      lampScale: 1,
+      moonColor: [110, 155, 180],
       clockHourAngle: -Math.PI / 2,
       clockOffsetY: 0,
-      paintingMissing: true, // Missing painting (dust mark + nail left behind)
+      paintingMissing: true, // Painting missing from wall
       paintingAngle: -0.03,
       paintingEyes: false,
-      mirrorGhost: true, // Incorrect mirror reflection
+      mirrorGhost: false,
       candleLit: true,
-      doorPlateFlipped: true, // "13" plate upside down
-      flickerRate: 5.0,
-      tableX: 615,
-      chairX: 735, // Armchair shifted
-      chairY: 332,
-    },
-    {
-      id: 3,
-      label: "ROOM 13 — CRIMSON",
-      wallTop: "#1c1318",
-      wallMid: "#24171d",
-      wallBot: "#140d11",
-      lampColor: [200, 95, 65],
-      lampScale: 0.85,
-      moonColor: [150, 95, 110], // Eerie pale-red moonlight
-      clockHourAngle: Math.PI / 2, // Clock at 6:00
-      clockOffsetY: 0,
-      paintingMissing: false,
-      paintingAngle: -0.05,
-      paintingEyes: true,
-      mirrorGhost: true,
-      candleLit: false, // Candle extinguished
       doorPlateFlipped: false,
-      flickerRate: 14.0, // Rapid flickering light
+      flickerRate: 4.2,
       tableX: 615,
-      chairX: 710,
+      chairX: 720,
       chairY: 320,
     },
   ];
