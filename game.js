@@ -124,6 +124,8 @@
     nearbyObject: null,
     activeMessage: null,
     discoveredClues: new Set(),
+    isSelectingAnswer: false,
+    chosenSlotIndex: null,
     gameResult: null, // null | "win" | "lose"
     uiButtons: [],
     player: {
@@ -159,19 +161,29 @@
     }
   }
 
-  function confirmRealRoom() {
+  function openAnswerSelection() {
     if (state.gameResult) return;
-    const v = getVariant();
-    if (v.id === 0) {
-      state.gameResult = "win";
-    } else {
-      state.gameResult = "lose";
-    }
+    state.isSelectingAnswer = true;
+    state.activeMessage = null;
+  }
+
+  function closeAnswerSelection() {
+    state.isSelectingAnswer = false;
+  }
+
+  function submitAnswer(slotIndex) {
+    if (state.gameResult) return;
+    state.isSelectingAnswer = false;
+    state.chosenSlotIndex = slotIndex;
+    const chosenVariant = ROOM_VARIANTS[state.roomOrder[slotIndex]];
+    state.gameResult = chosenVariant.id === 0 ? "win" : "lose";
   }
 
   function resetGame() {
     shuffleRoomOrder();
     state.gameResult = null;
+    state.isSelectingAnswer = false;
+    state.chosenSlotIndex = null;
     state.activeMessage = null;
     state.nearbyObject = null;
     state.discoveredClues.clear();
@@ -295,6 +307,15 @@
         return;
       }
 
+      if (state.isSelectingAnswer) {
+        if (key === "escape") {
+          closeAnswerSelection();
+        } else if (key === "1" || key === "2" || key === "3" || key === "4") {
+          submitAnswer(Number(key) - 1);
+        }
+        return;
+      }
+
       if (
         ["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(
           key
@@ -313,7 +334,7 @@
       }
 
       if (key === "c" && !e.repeat) {
-        confirmRealRoom();
+        openAnswerSelection();
       }
 
       if ((key === "e" || key === "enter" || key === " ") && !e.repeat) {
@@ -395,7 +416,7 @@
   }
 
   function updatePlayer(dt) {
-    if (state.gameResult) return;
+    if (state.gameResult || state.isSelectingAnswer) return;
     const p = state.player;
     let dx = 0;
     let dy = 0;
@@ -1061,14 +1082,14 @@
 
     ctx.fillStyle = "#e6d5b8";
     ctx.textAlign = "center";
-    ctx.fillText("[C] Confirm Real Room", confirmX + confirmW / 2, confirmY + 17);
+    ctx.fillText("[C] Submit Answer", confirmX + confirmW / 2, confirmY + 17);
 
     state.uiButtons.push({
       x: confirmX,
       y: confirmY,
       w: confirmW,
       h: confirmH,
-      onClick: confirmRealRoom,
+      onClick: openAnswerSelection,
     });
 
     // Inspection hint & clue counter (top-left below room tabs)
@@ -1087,6 +1108,87 @@
       ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     }
 
+    // Answer Selection Modal
+    if (state.isSelectingAnswer && !state.gameResult) {
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 4, 6, 0.84)";
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+      const panelW = 500;
+      const panelH = 220;
+      const panelX = (GAME_WIDTH - panelW) / 2;
+      const panelY = (GAME_HEIGHT - panelH) / 2;
+
+      ctx.fillStyle = "rgba(14, 12, 18, 0.96)";
+      ctx.fillRect(panelX, panelY, panelW, panelH);
+      ctx.strokeStyle = "#8a6d3b";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(panelX, panelY, panelW, panelH);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#e6d5b8";
+      ctx.font = 'bold 18px "Courier New", Courier, monospace';
+      ctx.fillText("WHICH ROOM IS THE REAL ROOM 13?", GAME_WIDTH / 2, panelY + 42);
+
+      ctx.fillStyle = "#9e968e";
+      ctx.font = '13px "Courier New", Courier, monospace';
+      ctx.fillText("Select a room below or press [1-4]  |  [Esc] Cancel", GAME_WIDTH / 2, panelY + 68);
+
+      state.uiButtons = [];
+      const optW = 100;
+      const optH = 40;
+      const gap = 14;
+      const totalW = optW * 4 + gap * 3;
+      let optX = (GAME_WIDTH - totalW) / 2;
+      const optY = panelY + 100;
+
+      for (let i = 0; i < ROOM_VARIANTS.length; i++) {
+        ctx.fillStyle = "rgba(32, 26, 30, 0.95)";
+        ctx.fillRect(optX, optY, optW, optH);
+        ctx.strokeStyle = "#c9a66b";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(optX, optY, optW, optH);
+
+        ctx.fillStyle = "#f0e6d2";
+        ctx.font = 'bold 13px "Courier New", Courier, monospace';
+        ctx.fillText(`[${i + 1}] ${SLOT_LABELS[i]}`, optX + optW / 2, optY + 25);
+
+        const idx = i;
+        state.uiButtons.push({
+          x: optX,
+          y: optY,
+          w: optW,
+          h: optH,
+          onClick: () => submitAnswer(idx),
+        });
+
+        optX += optW + gap;
+      }
+
+      const cancelW = 120;
+      const cancelH = 28;
+      const cancelX = (GAME_WIDTH - cancelW) / 2;
+      const cancelY = panelY + 166;
+      ctx.fillStyle = "rgba(25, 20, 24, 0.95)";
+      ctx.fillRect(cancelX, cancelY, cancelW, cancelH);
+      ctx.strokeStyle = "#4a424c";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cancelX, cancelY, cancelW, cancelH);
+      ctx.fillStyle = "#b8b0a8";
+      ctx.font = '12px "Courier New", Courier, monospace';
+      ctx.fillText("[Esc] Cancel", GAME_WIDTH / 2, cancelY + 18);
+
+      state.uiButtons.push({
+        x: cancelX,
+        y: cancelY,
+        w: cancelW,
+        h: cancelH,
+        onClick: closeAnswerSelection,
+      });
+
+      ctx.restore();
+    }
+
     // Win / Lose Result Overlay
     if (state.gameResult) {
       ctx.save();
@@ -1094,11 +1196,15 @@
       ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
       const isWin = state.gameResult === "win";
+      const chosenIdx = state.chosenSlotIndex ?? state.variantIndex;
+      const chosenVariant = ROOM_VARIANTS[state.roomOrder[chosenIdx]];
+      const realSlotIdx = state.roomOrder.indexOf(0);
+
       ctx.textAlign = "center";
       ctx.fillStyle = isWin ? "#c9a66b" : "#9e2a2f";
       ctx.font = 'bold 32px "Courier New", Courier, monospace';
       ctx.fillText(
-        isWin ? "ORIGINAL ROOM IDENTIFIED" : "WRONG ROOM — TRAPPED",
+        isWin ? "CORRECT — YOU ESCAPED!" : "INCORRECT — TRAPPED IN ROOM 13",
         GAME_WIDTH / 2,
         GAME_HEIGHT / 2 - 24
       );
@@ -1107,8 +1213,8 @@
       ctx.font = '15px "Courier New", Courier, monospace';
       ctx.fillText(
         isWin
-          ? `You found the real Room 13 (${SLOT_LABELS[state.variantIndex]}) and escaped.`
-          : `${SLOT_LABELS[state.variantIndex]} was an anomaly (${getVariant().label}).`,
+          ? `${SLOT_LABELS[chosenIdx]} was the real Room 13.`
+          : `${SLOT_LABELS[chosenIdx]} was an anomaly (${chosenVariant.label}). Real room: ${SLOT_LABELS[realSlotIdx]}.`,
         GAME_WIDTH / 2,
         GAME_HEIGHT / 2 + 12
       );
