@@ -16,6 +16,66 @@
     floorY: 370,
   };
 
+  // Interactive room objects
+  const INTERACTIVE_OBJECTS = [
+    {
+      id: "door",
+      name: "Room 13 Door",
+      x: 191,
+      y: 375,
+      radius: 75,
+      message: "Locked from the outside. Faint scratches mark the wood.",
+    },
+    {
+      id: "clock",
+      name: "Antique Wall Clock",
+      x: 285,
+      y: 375,
+      radius: 70,
+      message: "The hands are frozen at 1:00. A faint ticking echoes anyway.",
+    },
+    {
+      id: "painting",
+      name: "Faded Portrait",
+      x: 410,
+      y: 375,
+      radius: 70,
+      message: "The eyes seem to follow you, though the canvas is cracked.",
+    },
+    {
+      id: "lamp",
+      name: "Vintage Lamp",
+      x: 532,
+      y: 375,
+      radius: 68,
+      message: "The bulb flickers weakly, casting long, trembling shadows.",
+    },
+    {
+      id: "mirror",
+      name: "Cracked Mirror",
+      x: 532,
+      y: 375,
+      radius: 68,
+      message: "Your reflection lags a split second behind your movements.",
+    },
+    {
+      id: "table",
+      name: "Wooden Side Table",
+      x: 645,
+      y: 420,
+      radius: 68,
+      message: "A dusty table with a melted candle stub and deep claw marks.",
+    },
+    {
+      id: "chair",
+      name: "Worn Armchair",
+      x: 754,
+      y: 382,
+      radius: 72,
+      message: "The velvet is stained dark. Something sat here recently.",
+    },
+  ];
+
   // Game state
   const state = {
     lastTime: 0,
@@ -23,6 +83,8 @@
     flickerIntensity: 1,
     dustMotes: [],
     keys: new Set(),
+    nearbyObject: null,
+    activeMessage: null,
     player: {
       x: 480,
       y: 445,
@@ -59,6 +121,18 @@
       ) {
         e.preventDefault();
         state.keys.add(key);
+      }
+
+      if ((key === "e" || key === "enter" || key === " ") && !e.repeat) {
+        e.preventDefault();
+        if (state.activeMessage) {
+          state.activeMessage = null;
+        } else if (state.nearbyObject) {
+          state.activeMessage = {
+            title: state.nearbyObject.name,
+            text: state.nearbyObject.message,
+          };
+        }
       }
     });
 
@@ -112,6 +186,21 @@
     const halfWidth = 20;
 
     p.x = Math.max(leftWallX + halfWidth, Math.min(rightWallX - halfWidth, p.x));
+
+    // Find nearest interactive object
+    let closest = null;
+    let closestDist = Infinity;
+    for (const obj of INTERACTIVE_OBJECTS) {
+      const dist = Math.hypot(p.x - obj.x, p.y - obj.y);
+      if (dist <= obj.radius && dist < closestDist) {
+        closest = obj;
+        closestDist = dist;
+      }
+    }
+    state.nearbyObject = closest;
+    if (!closest) {
+      state.activeMessage = null;
+    }
   }
 
   function update(dt) {
@@ -382,7 +471,74 @@
     ctx.stroke();
     ctx.restore();
 
-    // 4. Worn Armchair (right side)
+    // 4. Antique Wall Clock (left-center back wall)
+    const clockX = 285;
+    const clockY = 175;
+    ctx.fillStyle = "#241914";
+    ctx.fillRect(clockX - 18, clockY - 26, 36, 70);
+    ctx.strokeStyle = "#120c09";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(clockX - 18, clockY - 26, 36, 70);
+    // Clock face
+    ctx.fillStyle = "#c9bfa8";
+    ctx.beginPath();
+    ctx.arc(clockX, clockY - 6, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#1a1410";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(clockX, clockY - 6);
+    ctx.lineTo(clockX, clockY - 15);
+    ctx.moveTo(clockX, clockY - 6);
+    ctx.lineTo(clockX + 6, clockY - 10);
+    ctx.stroke();
+    // Pendulum
+    ctx.strokeStyle = "#6e5832";
+    ctx.beginPath();
+    ctx.moveTo(clockX, clockY + 10);
+    ctx.lineTo(clockX, clockY + 32);
+    ctx.stroke();
+    ctx.fillStyle = "#7a6236";
+    ctx.beginPath();
+    ctx.arc(clockX, clockY + 35, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5. Faded Portrait Painting (center-left back wall)
+    ctx.save();
+    ctx.translate(410, 180);
+    ctx.rotate(-0.03);
+    ctx.fillStyle = "#18151c";
+    ctx.fillRect(-30, -38, 60, 76);
+    ctx.strokeStyle = "#3a2d20";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(-30, -38, 60, 76);
+    // Silhouette figure
+    ctx.fillStyle = "#0b090e";
+    ctx.beginPath();
+    ctx.arc(0, -10, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0, 18, 18, 16, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 6. Wooden Side Table (floor right-center)
+    const tableX = 615;
+    const tableY = 395;
+    ctx.fillStyle = "#241914";
+    ctx.fillRect(tableX, tableY, 60, 10);
+    ctx.fillStyle = "#18100d";
+    ctx.fillRect(tableX + 6, tableY + 10, 6, 26);
+    ctx.fillRect(tableX + 48, tableY + 10, 6, 26);
+    // Melted candle stub on table
+    ctx.fillStyle = "#c8beaa";
+    ctx.fillRect(tableX + 26, tableY - 10, 7, 10);
+    ctx.fillStyle = `rgba(220, 150, 60, ${0.85 * state.flickerIntensity})`;
+    ctx.beginPath();
+    ctx.arc(tableX + 29.5, tableY - 13, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 7. Worn Armchair (right side)
     const chairX = 720;
     const chairY = 320;
     ctx.fillStyle = "#2a1d1f";
@@ -503,6 +659,53 @@
     ctx.restore();
   }
 
+  function renderInteractionUI() {
+    if (state.nearbyObject && !state.activeMessage) {
+      const promptText = `[E] Inspect ${state.nearbyObject.name}`;
+      ctx.save();
+      ctx.font = '13px "Courier New", Courier, monospace';
+      const textWidth = ctx.measureText(promptText).width;
+      const boxW = textWidth + 20;
+      const boxX = Math.max(12, Math.min(GAME_WIDTH - boxW - 12, state.player.x - boxW / 2));
+      const boxY = state.player.y - 92;
+
+      ctx.fillStyle = "rgba(10, 9, 14, 0.85)";
+      ctx.fillRect(boxX, boxY, boxW, 24);
+      ctx.strokeStyle = "#5c4a28";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(boxX, boxY, boxW, 24);
+
+      ctx.fillStyle = "#d8cfc0";
+      ctx.textAlign = "center";
+      ctx.fillText(promptText, boxX + boxW / 2, boxY + 16);
+      ctx.restore();
+    }
+
+    if (state.activeMessage) {
+      ctx.save();
+      const boxW = 680;
+      const boxH = 68;
+      const boxX = (GAME_WIDTH - boxW) / 2;
+      const boxY = GAME_HEIGHT - boxH - 18;
+
+      ctx.fillStyle = "rgba(8, 7, 11, 0.92)";
+      ctx.fillRect(boxX, boxY, boxW, boxH);
+      ctx.strokeStyle = "#4a191c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+      ctx.fillStyle = "#c9a66b";
+      ctx.font = 'bold 14px "Courier New", Courier, monospace';
+      ctx.textAlign = "left";
+      ctx.fillText(state.activeMessage.title.toUpperCase(), boxX + 18, boxY + 24);
+
+      ctx.fillStyle = "#d2cac0";
+      ctx.font = '13px "Courier New", Courier, monospace';
+      ctx.fillText(state.activeMessage.text, boxX + 18, boxY + 47);
+      ctx.restore();
+    }
+  }
+
   function render() {
     renderRoomShell();
     renderDoor();
@@ -512,6 +715,7 @@
     renderLighting();
     renderDust();
     renderVignette();
+    renderInteractionUI();
   }
 
   function gameLoop(timestamp) {
