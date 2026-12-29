@@ -234,6 +234,8 @@
     roomOrder: [0, 1, 2, 3],
     variantIndex: 0, // Index into roomOrder (0..3)
     transitionAlpha: 0,
+    shiftPhase: 0,
+    shiftTimer: 0,
     nearbyObject: null,
     activeMessage: null,
     discoveredClues: new Set(),
@@ -317,6 +319,8 @@
     state.activeMessage = null;
     state.nearbyObject = null;
     state.discoveredClues.clear();
+    state.shiftPhase = 0;
+    state.shiftTimer = 0;
     state.transitionAlpha = 1;
     state.player.x = 480;
     state.player.y = 445;
@@ -327,13 +331,30 @@
     startLevel(1);
   }
 
+  function getRoomBounds() {
+    if (state.level === 2 && state.shiftPhase === 1) {
+      return {
+        backLeft: 148,
+        backRight: 812,
+        ceilingY: 88,
+        floorY: 382,
+      };
+    }
+    return ROOM;
+  }
+
+  function getDoorX() {
+    return state.level === 2 && state.shiftPhase === 1 ? 178 : 148;
+  }
+
   function getSolidColliders() {
     const v = getVariant();
+    const shiftX = state.level === 2 && state.shiftPhase === 1 ? -28 : 0;
     return [
       { name: "Bed", x: 285, y: 345, w: 195, h: 32 },
       { name: "Nightstand", x: 505, y: 348, w: 54, h: 28 },
-      { name: "Wooden Side Table", x: v.tableX, y: 398, w: 60, h: 28 },
-      { name: "Worn Armchair", x: v.chairX - 6, y: v.chairY + 30, w: 80, h: 32 },
+      { name: "Wooden Side Table", x: v.tableX + shiftX, y: 398, w: 60, h: 28 },
+      { name: "Worn Armchair", x: v.chairX - 6 + shiftX, y: v.chairY + 30, w: 80, h: 32 },
     ];
   }
 
@@ -546,13 +567,14 @@
   }
 
   function clampToRoomWalls(p) {
-    const minY = ROOM.floorY + 16;
+    const bounds = getRoomBounds();
+    const minY = bounds.floorY + 16;
     const maxY = GAME_HEIGHT - 16;
     p.y = Math.max(minY, Math.min(maxY, p.y));
 
-    const t = (p.y - ROOM.floorY) / (GAME_HEIGHT - ROOM.floorY);
-    const leftWallX = ROOM.backLeft * (1 - t);
-    const rightWallX = ROOM.backRight + (GAME_WIDTH - ROOM.backRight) * t;
+    const t = (p.y - bounds.floorY) / (GAME_HEIGHT - bounds.floorY);
+    const leftWallX = bounds.backLeft * (1 - t);
+    const rightWallX = bounds.backRight + (GAME_WIDTH - bounds.backRight) * t;
     const halfWidth = 20;
 
     p.x = Math.max(leftWallX + halfWidth, Math.min(rightWallX - halfWidth, p.x));
@@ -636,6 +658,17 @@
         state.isSelectingAnswer = false;
         state.gameResult = "timeout";
       }
+
+      // Level 2: Shifting stage geometry every 8 seconds
+      if (state.level === 2) {
+        state.shiftTimer += dt;
+        if (state.shiftTimer >= 8) {
+          state.shiftTimer = 0;
+          state.shiftPhase = state.shiftPhase === 0 ? 1 : 0;
+          state.transitionAlpha = 0.45;
+          clampToRoomWalls(state.player);
+        }
+      }
     }
 
     // Subtle organic lamp & ambient flicker (faster in anomalous rooms)
@@ -662,7 +695,7 @@
   }
 
   function renderRoomShell() {
-    const { backLeft, backRight, ceilingY, floorY } = ROOM;
+    const { backLeft, backRight, ceilingY, floorY } = getRoomBounds();
 
     // Ceiling
     ctx.fillStyle = "#0b0a0f";
@@ -755,8 +788,8 @@
   }
 
   function renderDoor() {
-    // Heavy hotel door on the back-left wall
-    const doorX = 148;
+    // Heavy hotel door on the back-left wall (shifts in Level 2)
+    const doorX = getDoorX();
     const doorY = 145;
     const doorW = 86;
     const doorH = 225;
@@ -996,8 +1029,9 @@
     }
     ctx.restore();
 
-    // 6. Wooden Side Table (floor right-center)
-    const tableX = v.tableX;
+    // 6. Wooden Side Table (floor right-center, shifts in Level 2)
+    const shiftX = state.level === 2 && state.shiftPhase === 1 ? -28 : 0;
+    const tableX = v.tableX + shiftX;
     const tableY = 395;
     ctx.fillStyle = "#241914";
     ctx.fillRect(tableX, tableY, 60, 10);
@@ -1014,8 +1048,8 @@
       ctx.fill();
     }
 
-    // 7. Worn Armchair (right side — broken/tilted in Level 2)
-    const chairX = v.chairX;
+    // 7. Worn Armchair (right side — broken/tilted & shifts in Level 2)
+    const chairX = v.chairX + shiftX;
     const chairY = v.chairY;
     ctx.save();
     if (v.brokenFurniture) {
