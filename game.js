@@ -22,6 +22,15 @@
     elapsed: 0,
     flickerIntensity: 1,
     dustMotes: [],
+    keys: new Set(),
+    player: {
+      x: 480,
+      y: 445,
+      speed: 175,
+      facing: "down",
+      isMoving: false,
+      walkTimer: 0,
+    },
   };
 
   function initCanvas() {
@@ -40,6 +49,71 @@
     }));
   }
 
+  function initInput() {
+    window.addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+      if (
+        ["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(
+          key
+        )
+      ) {
+        e.preventDefault();
+        state.keys.add(key);
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      state.keys.delete(e.key.toLowerCase());
+    });
+
+    window.addEventListener("blur", () => {
+      state.keys.clear();
+    });
+  }
+
+  function updatePlayer(dt) {
+    const p = state.player;
+    let dx = 0;
+    let dy = 0;
+
+    if (state.keys.has("arrowleft") || state.keys.has("a")) dx -= 1;
+    if (state.keys.has("arrowright") || state.keys.has("d")) dx += 1;
+    if (state.keys.has("arrowup") || state.keys.has("w")) dy -= 1;
+    if (state.keys.has("arrowdown") || state.keys.has("s")) dy += 1;
+
+    p.isMoving = dx !== 0 || dy !== 0;
+
+    if (p.isMoving) {
+      const len = Math.hypot(dx, dy);
+      dx /= len;
+      dy /= len;
+
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        p.facing = dx < 0 ? "left" : "right";
+      } else {
+        p.facing = dy < 0 ? "up" : "down";
+      }
+
+      p.x += dx * p.speed * dt;
+      p.y += dy * p.speed * dt;
+      p.walkTimer += dt * 10;
+    } else {
+      p.walkTimer = 0;
+    }
+
+    // Clamp player within the perspective floor boundaries
+    const minY = ROOM.floorY + 16;
+    const maxY = GAME_HEIGHT - 16;
+    p.y = Math.max(minY, Math.min(maxY, p.y));
+
+    const t = (p.y - ROOM.floorY) / (GAME_HEIGHT - ROOM.floorY);
+    const leftWallX = ROOM.backLeft * (1 - t);
+    const rightWallX = ROOM.backRight + (GAME_WIDTH - ROOM.backRight) * t;
+    const halfWidth = 20;
+
+    p.x = Math.max(leftWallX + halfWidth, Math.min(rightWallX - halfWidth, p.x));
+  }
+
   function update(dt) {
     state.elapsed += dt;
 
@@ -47,6 +121,8 @@
     const baseFlicker = 0.9 + Math.sin(state.elapsed * 4.2) * 0.05;
     const randomDip = Math.random() < 0.025 ? Math.random() * 0.22 : 0;
     state.flickerIntensity = Math.max(0.6, baseFlicker - randomDip);
+
+    updatePlayer(dt);
 
     // Update floating dust motes
     for (const mote of state.dustMotes) {
@@ -376,11 +452,63 @@
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   }
 
+  function renderPlayer() {
+    const p = state.player;
+    const bob = p.isMoving ? Math.abs(Math.sin(p.walkTimer)) * 3 : 0;
+    const legSwing = p.isMoving ? Math.sin(p.walkTimer) * 5 : 0;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 16, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Legs
+    ctx.fillStyle = "#16141a";
+    ctx.fillRect(-8, -16 + legSwing * 0.4, 6, 16);
+    ctx.fillRect(2, -16 - legSwing * 0.4, 6, 16);
+
+    // Coat / Torso
+    ctx.fillStyle = "#2b252c";
+    ctx.fillRect(-12, -46 - bob, 24, 32);
+
+    // Coat collar / scarf accent
+    ctx.fillStyle = "#4d1f24";
+    ctx.fillRect(-10, -47 - bob, 20, 5);
+
+    // Head
+    ctx.fillStyle = "#b8a99a";
+    ctx.beginPath();
+    ctx.arc(0, -56 - bob, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hair
+    ctx.fillStyle = "#141115";
+    ctx.beginPath();
+    ctx.arc(0, -59 - bob, 10.5, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    // Eyes (oriented by facing direction)
+    if (p.facing !== "up") {
+      ctx.fillStyle = "#0b090c";
+      const eyeOffsetX =
+        p.facing === "left" ? -3 : p.facing === "right" ? 3 : 0;
+      ctx.fillRect(-4 + eyeOffsetX, -57 - bob, 2.5, 2.5);
+      ctx.fillRect(2 + eyeOffsetX, -57 - bob, 2.5, 2.5);
+    }
+
+    ctx.restore();
+  }
+
   function render() {
     renderRoomShell();
     renderDoor();
     renderWindow();
     renderFurniture();
+    renderPlayer();
     renderLighting();
     renderDust();
     renderVignette();
@@ -402,6 +530,7 @@
 
   function start() {
     initCanvas();
+    initInput();
     initDustMotes();
     requestAnimationFrame(gameLoop);
   }
