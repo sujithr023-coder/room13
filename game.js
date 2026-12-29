@@ -240,6 +240,9 @@
     transitionAlpha: 0,
     shiftPhase: 0,
     shiftTimer: 0,
+    audioCtx: null,
+    horrorTimer: 6,
+    horrorEvent: null, // { type, timer, duration }
     nearbyObject: null,
     activeMessage: null,
     discoveredClues: new Set(),
@@ -333,6 +336,73 @@
 
   function resetGame() {
     startLevel(1);
+  }
+
+  function initAudio() {
+    if (!state.audioCtx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        state.audioCtx = new AudioCtx();
+      }
+    }
+    if (state.audioCtx && state.audioCtx.state === "suspended") {
+      state.audioCtx.resume();
+    }
+  }
+
+  function playHorrorSound(type) {
+    if (!state.audioCtx) return;
+    const ctxAudio = state.audioCtx;
+    const now = ctxAudio.currentTime;
+
+    if (type === "thud") {
+      const osc = ctxAudio.createOscillator();
+      const gain = ctxAudio.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(90, now);
+      osc.frequency.exponentialRampToValueAtTime(32, now + 0.35);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+      osc.connect(gain);
+      gain.connect(ctxAudio.destination);
+      osc.start(now);
+      osc.stop(now + 0.4);
+    } else if (type === "creak") {
+      const osc = ctxAudio.createOscillator();
+      const gain = ctxAudio.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.linearRampToValueAtTime(95, now + 0.45);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      osc.connect(gain);
+      gain.connect(ctxAudio.destination);
+      osc.start(now);
+      osc.stop(now + 0.52);
+    } else if (type === "chime") {
+      const osc = ctxAudio.createOscillator();
+      const gain = ctxAudio.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(495, now + 0.9);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+      osc.connect(gain);
+      gain.connect(ctxAudio.destination);
+      osc.start(now);
+      osc.stop(now + 1.0);
+    }
+  }
+
+  function triggerHorrorEvent() {
+    const types = ["flicker", "shake", "shadow", "distortion"];
+    const type = types[Math.floor(Math.random() * types.length)];
+    const duration = type === "shadow" ? 0.9 : 0.65;
+    state.horrorEvent = { type, timer: duration, duration };
+
+    if (type === "shake") playHorrorSound("thud");
+    else if (type === "shadow") playHorrorSound("creak");
+    else if (type === "distortion") playHorrorSound("chime");
   }
 
   function getRoomBounds() {
@@ -459,6 +529,7 @@
 
   function initInput() {
     window.addEventListener("keydown", (e) => {
+      initAudio();
       const key = e.key.toLowerCase();
 
       if (state.gameResult) {
@@ -526,6 +597,7 @@
     });
 
     canvas.addEventListener("click", (e) => {
+      initAudio();
       const rect = canvas.getBoundingClientRect();
       const scaleX = GAME_WIDTH / rect.width;
       const scaleY = GAME_HEIGHT / rect.height;
@@ -665,6 +737,19 @@
         state.gameResult = "timeout";
       }
 
+      // Random atmospheric horror events
+      state.horrorTimer -= dt;
+      if (state.horrorTimer <= 0) {
+        triggerHorrorEvent();
+        state.horrorTimer = 9 + Math.random() * 6;
+      }
+      if (state.horrorEvent) {
+        state.horrorEvent.timer -= dt;
+        if (state.horrorEvent.timer <= 0) {
+          state.horrorEvent = null;
+        }
+      }
+
       // Level 2: Shifting stage geometry every 8 seconds
       if (state.level === 2) {
         state.shiftTimer += dt;
@@ -677,12 +762,13 @@
       }
     }
 
-    // Subtle organic lamp & ambient flicker (faster in anomalous rooms)
+    // Subtle organic lamp & ambient flicker (faster in anomalous rooms or horror flicker event)
     const v = getVariant();
     const baseFlicker = 0.9 + Math.sin(state.elapsed * v.flickerRate) * 0.05;
     const dipChance = v.flickerRate > 8 ? 0.07 : 0.025;
+    const eventDip = state.horrorEvent?.type === "flicker" ? 0.32 : 0;
     const randomDip = Math.random() < dipChance ? Math.random() * 0.24 : 0;
-    state.flickerIntensity = Math.max(0.55, baseFlicker - randomDip);
+    state.flickerIntensity = Math.max(0.42, baseFlicker - randomDip - eventDip);
 
     updatePlayer(dt);
 
@@ -1559,7 +1645,41 @@
     }
   }
 
+  function renderHorrorEffects() {
+    if (!state.horrorEvent) return;
+    const { type, timer, duration } = state.horrorEvent;
+    const progress = 1 - timer / duration;
+
+    if (type === "shadow") {
+      // Sudden translucent shadow darting across the background
+      const x = 140 + progress * 680;
+      const alpha = Math.sin(progress * Math.PI) * 0.45;
+      ctx.save();
+      ctx.fillStyle = `rgba(3, 2, 5, ${alpha})`;
+      ctx.beginPath();
+      ctx.ellipse(x, 285, 22, 68, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (type === "distortion") {
+      // Subtle horizontal scanline distortion
+      ctx.save();
+      ctx.fillStyle = "rgba(180, 190, 210, 0.05)";
+      for (let y = 80; y < GAME_HEIGHT - 60; y += 18) {
+        const offset = Math.sin(y * 0.2 + state.elapsed * 30) * 6;
+        ctx.fillRect(offset, y, GAME_WIDTH, 2);
+      }
+      ctx.restore();
+    }
+  }
+
   function render() {
+    ctx.save();
+    if (state.horrorEvent?.type === "shake") {
+      const sx = (Math.random() - 0.5) * 7;
+      const sy = (Math.random() - 0.5) * 7;
+      ctx.translate(sx, sy);
+    }
+
     renderRoomShell();
     renderDoor();
     renderWindow();
@@ -1567,7 +1687,10 @@
     renderPlayer();
     renderLighting();
     renderDust();
+    renderHorrorEffects();
     renderVignette();
+    ctx.restore();
+
     renderInteractionUI();
     renderHUD();
   }
