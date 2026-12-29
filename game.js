@@ -16,71 +16,83 @@
     floorY: 370,
   };
 
-  // Solid floor-footprint colliders for furniture & floor objects
-  const SOLID_COLLIDERS = [
-    { name: "Bed", x: 285, y: 345, w: 195, h: 32 },
-    { name: "Nightstand", x: 505, y: 348, w: 54, h: 28 },
-    { name: "Wooden Side Table", x: 615, y: 398, w: 60, h: 28 },
-    { name: "Worn Armchair", x: 714, y: 350, w: 80, h: 32 },
-  ];
-
-  // Interactive room objects
-  const INTERACTIVE_OBJECTS = [
+  // Multiple versions of Room 13 — almost identical, with subtle differences
+  const ROOM_VARIANTS = [
     {
-      id: "door",
-      name: "Room 13 Door",
-      x: 191,
-      y: 375,
-      radius: 75,
-      message: "Locked from the outside. Faint scratches mark the wood.",
+      id: 0,
+      label: "ROOM 13 — ORIGINAL",
+      wallTop: "#17151e",
+      wallMid: "#1f1c26",
+      wallBot: "#121017",
+      lampColor: [210, 140, 65],
+      lampScale: 1,
+      moonColor: [110, 155, 180],
+      clockHourAngle: -Math.PI / 2,
+      paintingAngle: -0.03,
+      paintingEyes: false,
+      mirrorGhost: false,
+      candleLit: true,
+      doorPlateFlipped: false,
+      tableX: 615,
+      chairX: 720,
+      chairY: 320,
     },
     {
-      id: "clock",
-      name: "Antique Wall Clock",
-      x: 285,
-      y: 375,
-      radius: 70,
-      message: "The hands are frozen at 1:00. A faint ticking echoes anyway.",
+      id: 1,
+      label: "ROOM 13 — SHIFTED",
+      wallTop: "#15141c",
+      wallMid: "#1b1922",
+      wallBot: "#100e15",
+      lampColor: [185, 115, 70],
+      lampScale: 0.9,
+      moonColor: [95, 145, 175],
+      clockHourAngle: 0, // Clock frozen at 3:00
+      paintingAngle: 0.08, // Tilted opposite way
+      paintingEyes: true, // Faint eyes in portrait
+      mirrorGhost: false,
+      candleLit: true,
+      doorPlateFlipped: false,
+      tableX: 585, // Table shifted left
+      chairX: 720,
+      chairY: 320,
     },
     {
-      id: "painting",
-      name: "Faded Portrait",
-      x: 410,
-      y: 375,
-      radius: 70,
-      message: "The eyes seem to follow you, though the canvas is cracked.",
+      id: 2,
+      label: "ROOM 13 — THE WATCHER",
+      wallTop: "#14131a",
+      wallMid: "#1a1820",
+      wallBot: "#0e0d12",
+      lampColor: [170, 120, 60],
+      lampScale: 0.72, // Dimmer lamp
+      moonColor: [100, 150, 185],
+      clockHourAngle: -Math.PI / 2,
+      paintingAngle: -0.03,
+      paintingEyes: false,
+      mirrorGhost: true, // Shadowy figure in mirror
+      candleLit: true,
+      doorPlateFlipped: true, // "13" plate upside down
+      tableX: 615,
+      chairX: 735, // Armchair shifted
+      chairY: 332,
     },
     {
-      id: "lamp",
-      name: "Vintage Lamp",
-      x: 532,
-      y: 375,
-      radius: 68,
-      message: "The bulb flickers weakly, casting long, trembling shadows.",
-    },
-    {
-      id: "mirror",
-      name: "Cracked Mirror",
-      x: 532,
-      y: 375,
-      radius: 68,
-      message: "Your reflection lags a split second behind your movements.",
-    },
-    {
-      id: "table",
-      name: "Wooden Side Table",
-      x: 645,
-      y: 420,
-      radius: 68,
-      message: "A dusty table with a melted candle stub and deep claw marks.",
-    },
-    {
-      id: "chair",
-      name: "Worn Armchair",
-      x: 754,
-      y: 382,
-      radius: 72,
-      message: "The velvet is stained dark. Something sat here recently.",
+      id: 3,
+      label: "ROOM 13 — CRIMSON",
+      wallTop: "#1c1318",
+      wallMid: "#24171d",
+      wallBot: "#140d11",
+      lampColor: [200, 95, 65],
+      lampScale: 0.85,
+      moonColor: [150, 95, 110], // Eerie pale-red moonlight
+      clockHourAngle: Math.PI / 2, // Clock at 6:00
+      paintingAngle: -0.05,
+      paintingEyes: true,
+      mirrorGhost: true,
+      candleLit: false, // Candle extinguished
+      doorPlateFlipped: false,
+      tableX: 615,
+      chairX: 710,
+      chairY: 320,
     },
   ];
 
@@ -91,6 +103,8 @@
     flickerIntensity: 1,
     dustMotes: [],
     keys: new Set(),
+    variantIndex: 0,
+    transitionAlpha: 0,
     nearbyObject: null,
     activeMessage: null,
     player: {
@@ -102,6 +116,90 @@
       walkTimer: 0,
     },
   };
+
+  function getVariant() {
+    return ROOM_VARIANTS[state.variantIndex];
+  }
+
+  function getSolidColliders() {
+    const v = getVariant();
+    return [
+      { name: "Bed", x: 285, y: 345, w: 195, h: 32 },
+      { name: "Nightstand", x: 505, y: 348, w: 54, h: 28 },
+      { name: "Wooden Side Table", x: v.tableX, y: 398, w: 60, h: 28 },
+      { name: "Worn Armchair", x: v.chairX - 6, y: v.chairY + 30, w: 80, h: 32 },
+    ];
+  }
+
+  function getInteractiveObjects() {
+    const v = getVariant();
+    return [
+      {
+        id: "door",
+        name: "Room 13 Door",
+        x: 191,
+        y: 375,
+        radius: 75,
+        message: v.doorPlateFlipped
+          ? "The brass '13' plate is upside down. The handle is ice cold."
+          : "Locked from the outside. Faint scratches mark the wood.",
+      },
+      {
+        id: "clock",
+        name: "Antique Wall Clock",
+        x: 285,
+        y: 375,
+        radius: 70,
+        message: "The hands are frozen, yet a faint ticking echoes in the dark.",
+      },
+      {
+        id: "painting",
+        name: "Faded Portrait",
+        x: 410,
+        y: 375,
+        radius: 70,
+        message: v.paintingEyes
+          ? "Two faint red pinpoints stare back from the dark canvas."
+          : "The eyes seem to follow you, though the canvas is cracked.",
+      },
+      {
+        id: "lamp",
+        name: "Vintage Lamp",
+        x: 532,
+        y: 375,
+        radius: 68,
+        message: "The bulb flickers weakly, casting long, trembling shadows.",
+      },
+      {
+        id: "mirror",
+        name: "Cracked Mirror",
+        x: 532,
+        y: 375,
+        radius: 68,
+        message: v.mirrorGhost
+          ? "Someone else is standing behind you in the glass."
+          : "Your reflection lags a split second behind your movements.",
+      },
+      {
+        id: "table",
+        name: "Wooden Side Table",
+        x: v.tableX + 30,
+        y: 420,
+        radius: 68,
+        message: v.candleLit
+          ? "A dusty table with a flickering candle stub and claw marks."
+          : "The candle has gone out. Fresh wax is still warm.",
+      },
+      {
+        id: "chair",
+        name: "Worn Armchair",
+        x: v.chairX + 34,
+        y: v.chairY + 54,
+        radius: 72,
+        message: "The velvet is stained dark. Something sat here recently.",
+      },
+    ];
+  }
 
   function initCanvas() {
     canvas.width = GAME_WIDTH;
@@ -129,6 +227,12 @@
       ) {
         e.preventDefault();
         state.keys.add(key);
+      }
+
+      if (key === "n" && !e.repeat) {
+        state.variantIndex = (state.variantIndex + 1) % ROOM_VARIANTS.length;
+        state.transitionAlpha = 1;
+        state.activeMessage = null;
       }
 
       if ((key === "e" || key === "enter" || key === " ") && !e.repeat) {
@@ -173,7 +277,7 @@
 
   function collidesWithSolid(x, y) {
     const hitbox = getPlayerHitbox(x, y);
-    return SOLID_COLLIDERS.some((solid) => rectsOverlap(hitbox, solid));
+    return getSolidColliders().some((solid) => rectsOverlap(hitbox, solid));
   }
 
   function clampToRoomWalls(p) {
@@ -234,7 +338,7 @@
     // Find nearest interactive object
     let closest = null;
     let closestDist = Infinity;
-    for (const obj of INTERACTIVE_OBJECTS) {
+    for (const obj of getInteractiveObjects()) {
       const dist = Math.hypot(p.x - obj.x, p.y - obj.y);
       if (dist <= obj.radius && dist < closestDist) {
         closest = obj;
@@ -249,6 +353,9 @@
 
   function update(dt) {
     state.elapsed += dt;
+    if (state.transitionAlpha > 0) {
+      state.transitionAlpha = Math.max(0, state.transitionAlpha - dt * 1.8);
+    }
 
     // Subtle organic lamp & ambient flicker
     const baseFlicker = 0.9 + Math.sin(state.elapsed * 4.2) * 0.05;
@@ -293,10 +400,11 @@
     ctx.stroke();
 
     // Back wall
+    const v = getVariant();
     const wallGrad = ctx.createLinearGradient(0, ceilingY, 0, floorY);
-    wallGrad.addColorStop(0, "#17151e");
-    wallGrad.addColorStop(0.6, "#1f1c26");
-    wallGrad.addColorStop(1, "#121017");
+    wallGrad.addColorStop(0, v.wallTop);
+    wallGrad.addColorStop(0.6, v.wallMid);
+    wallGrad.addColorStop(1, v.wallBot);
     ctx.fillStyle = wallGrad;
     ctx.fillRect(backLeft, ceilingY, backRight - backLeft, floorY - ceilingY);
 
@@ -384,12 +492,19 @@
     ctx.strokeRect(doorX + 12, doorY + 114, doorW - 24, 90);
 
     // Brass "13" plate
+    const v = getVariant();
+    ctx.save();
+    ctx.translate(doorX + 43, doorY + 53);
+    if (v.doorPlateFlipped) {
+      ctx.rotate(Math.PI);
+    }
     ctx.fillStyle = "#5c4a28";
-    ctx.fillRect(doorX + 30, doorY + 46, 26, 14);
+    ctx.fillRect(-13, -7, 26, 14);
     ctx.fillStyle = "#1a130b";
     ctx.font = 'bold 10px "Courier New", Courier, monospace';
     ctx.textAlign = "center";
-    ctx.fillText("13", doorX + 43, doorY + 56);
+    ctx.fillText("13", 0, 3);
+    ctx.restore();
 
     // Rusted doorknob
     ctx.fillStyle = "#6b5530";
@@ -497,11 +612,21 @@
     ctx.fill();
 
     // 3. Crooked Wall Mirror (above nightstand)
+    const v = getVariant();
     ctx.save();
     ctx.translate(532, 200);
     ctx.rotate(0.05);
     ctx.fillStyle = "#1b1d24";
     ctx.fillRect(-26, -38, 52, 76);
+    if (v.mirrorGhost) {
+      ctx.fillStyle = "rgba(8, 8, 12, 0.75)";
+      ctx.beginPath();
+      ctx.arc(0, -10, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, 16, 15, 18, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.strokeStyle = "#2d231c";
     ctx.lineWidth = 4;
     ctx.strokeRect(-26, -38, 52, 76);
@@ -534,7 +659,10 @@
     ctx.moveTo(clockX, clockY - 6);
     ctx.lineTo(clockX, clockY - 15);
     ctx.moveTo(clockX, clockY - 6);
-    ctx.lineTo(clockX + 6, clockY - 10);
+    ctx.lineTo(
+      clockX + Math.cos(v.clockHourAngle) * 7,
+      clockY - 6 + Math.sin(v.clockHourAngle) * 7
+    );
     ctx.stroke();
     // Pendulum
     ctx.strokeStyle = "#6e5832";
@@ -550,7 +678,7 @@
     // 5. Faded Portrait Painting (center-left back wall)
     ctx.save();
     ctx.translate(410, 180);
-    ctx.rotate(-0.03);
+    ctx.rotate(v.paintingAngle);
     ctx.fillStyle = "#18151c";
     ctx.fillRect(-30, -38, 60, 76);
     ctx.strokeStyle = "#3a2d20";
@@ -564,10 +692,15 @@
     ctx.beginPath();
     ctx.ellipse(0, 18, 18, 16, 0, Math.PI, Math.PI * 2);
     ctx.fill();
+    if (v.paintingEyes) {
+      ctx.fillStyle = "rgba(180, 35, 35, 0.85)";
+      ctx.fillRect(-5, -12, 2.5, 2.5);
+      ctx.fillRect(3, -12, 2.5, 2.5);
+    }
     ctx.restore();
 
     // 6. Wooden Side Table (floor right-center)
-    const tableX = 615;
+    const tableX = v.tableX;
     const tableY = 395;
     ctx.fillStyle = "#241914";
     ctx.fillRect(tableX, tableY, 60, 10);
@@ -577,14 +710,16 @@
     // Melted candle stub on table
     ctx.fillStyle = "#c8beaa";
     ctx.fillRect(tableX + 26, tableY - 10, 7, 10);
-    ctx.fillStyle = `rgba(220, 150, 60, ${0.85 * state.flickerIntensity})`;
-    ctx.beginPath();
-    ctx.arc(tableX + 29.5, tableY - 13, 2.5, 0, Math.PI * 2);
-    ctx.fill();
+    if (v.candleLit) {
+      ctx.fillStyle = `rgba(220, 150, 60, ${0.85 * state.flickerIntensity})`;
+      ctx.beginPath();
+      ctx.arc(tableX + 29.5, tableY - 13, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 7. Worn Armchair (right side)
-    const chairX = 720;
-    const chairY = 320;
+    const chairX = v.chairX;
+    const chairY = v.chairY;
     ctx.fillStyle = "#2a1d1f";
     ctx.fillRect(chairX, chairY, 68, 54);
     ctx.fillStyle = "#1e1416";
@@ -593,6 +728,10 @@
   }
 
   function renderLighting() {
+    const v = getVariant();
+    const [lr, lg, lb] = v.lampColor;
+    const [mr, mg, mb] = v.moonColor;
+
     // Warm flickering lamp glow
     const lampX = 532;
     const lampY = 288;
@@ -602,10 +741,16 @@
       10,
       lampX,
       lampY,
-      230 * state.flickerIntensity
+      230 * v.lampScale * state.flickerIntensity
     );
-    lampGlow.addColorStop(0, `rgba(210, 140, 65, ${0.28 * state.flickerIntensity})`);
-    lampGlow.addColorStop(0.5, `rgba(120, 65, 30, ${0.1 * state.flickerIntensity})`);
+    lampGlow.addColorStop(
+      0,
+      `rgba(${lr}, ${lg}, ${lb}, ${0.28 * state.flickerIntensity})`
+    );
+    lampGlow.addColorStop(
+      0.5,
+      `rgba(${Math.floor(lr * 0.55)}, ${Math.floor(lg * 0.45)}, ${Math.floor(lb * 0.45)}, ${0.1 * state.flickerIntensity})`
+    );
     lampGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
 
     ctx.fillStyle = lampGlow;
@@ -614,7 +759,7 @@
     // Pale moonlight shaft from window onto floor
     ctx.save();
     const moonBeam = ctx.createLinearGradient(690, 120, 560, 520);
-    moonBeam.addColorStop(0, "rgba(110, 155, 180, 0.14)");
+    moonBeam.addColorStop(0, `rgba(${mr}, ${mg}, ${mb}, 0.14)`);
     moonBeam.addColorStop(1, "rgba(40, 60, 80, 0)");
     ctx.fillStyle = moonBeam;
     ctx.beginPath();
@@ -750,6 +895,25 @@
     }
   }
 
+  function renderHUD() {
+    const v = getVariant();
+    ctx.save();
+    ctx.font = '12px "Courier New", Courier, monospace';
+    ctx.fillStyle = "rgba(185, 175, 165, 0.55)";
+    ctx.textAlign = "left";
+    ctx.fillText(
+      `${v.label} (${state.variantIndex + 1}/${ROOM_VARIANTS.length})  [N] Next Room`,
+      16,
+      24
+    );
+    ctx.restore();
+
+    if (state.transitionAlpha > 0) {
+      ctx.fillStyle = `rgba(0, 0, 0, ${state.transitionAlpha})`;
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    }
+  }
+
   function render() {
     renderRoomShell();
     renderDoor();
@@ -760,6 +924,7 @@
     renderDust();
     renderVignette();
     renderInteractionUI();
+    renderHUD();
   }
 
   function gameLoop(timestamp) {
